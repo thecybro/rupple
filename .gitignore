@@ -1,7 +1,7 @@
 /target
 # examples/
 test.rpl
-*.rpl
+/*.rpl
 # tests/
 exp/
 
