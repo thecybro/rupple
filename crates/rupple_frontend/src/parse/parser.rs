@@ -919,7 +919,7 @@ impl<'a> Parser<'a> {
     /// But throw an error if there is no data type currently
     fn expect_type(&mut self) -> ParseResult<Type> {
         self.take_type().ok_or(parse_diagnostic(
-            ParseError::TokenExpected("Expected a data type (eg: int, float, sting)".to_string()),
+            ParseError::TokenExpected("Expected a data type (eg: int, float, string)".to_string()),
             self.current()?.span,
         ))
     }

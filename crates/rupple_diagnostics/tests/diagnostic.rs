@@ -77,3 +77,25 @@ fn correctly_creates_error_diagnostic() {
         }
     );
 }
+
+#[test]
+fn renders_diagnostic_with_source_location_and_excerpt() {
+    let source_text = "fn main() {\n    nope\n}\n";
+    let mut sources = SourceMap::default();
+    let source_id = sources.add_file("sample.rpl", source_text);
+    let start = source_text.find("nope").unwrap();
+    let diagnostic = Diagnostic::error("unknown name").primary_label(
+        Span {
+            source: source_id,
+            start,
+            end: start + "nope".len(),
+        },
+        "not found in this scope",
+    );
+
+    let rendered = diagnostic.render(&sources);
+    assert!(rendered.contains("error: unknown name"));
+    assert!(rendered.contains("sample.rpl:2:5"));
+    assert!(rendered.contains("    nope"));
+    assert!(rendered.contains("^^^^ not found in this scope"));
+}

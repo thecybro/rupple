@@ -57,11 +57,11 @@ pub enum TokenKind {
     LBrace, // {
     RBrace, // }
 
-    Colon,     // :
-    SemiColon, // ;
+    Colon,       // :
+    SemiColon,   // ;
     DoubleColon, // ::
-    Comma,     // ,
-    Dot,       // .
+    Comma,       // ,
+    Dot,         // .
 
     Eof,
 }

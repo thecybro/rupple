@@ -15,7 +15,8 @@ pub use module_loader::{LoadedSource, SourceLoadError, SourceProvider};
 pub use parse::*;
 pub use semantic::*;
 pub use source::{
-    DiagCtx, Diagnostic, SourceFile, SourceId, SourceLocation, SourceMap, Span, Spanned,
+    DiagCtx, Diagnostic, ToDiagnostic, SourceFile, SourceId, SourceLocation, SourceMap, Span, Spanned,
+    diagnostic_at, diagnostic_optional_span
 };
 
 use crate::module_loader::load_crate;
@@ -31,6 +32,15 @@ pub fn checked_crate(
     provider: &mut impl SourceProvider,
     diag_ctx: &mut DiagCtx,
 ) -> Result<TypedCrate> {
-    let raw_crate = load_crate(provider, root_path, diag_ctx)?;
-    Ok(TypeChecker::new().check_crate(raw_crate)?)
+    let result = load_crate(provider, root_path, diag_ctx).and_then(|raw_crate| {
+        TypeChecker::new()
+            .check_crate(raw_crate)
+            .map_err(FrontendError::from)
+    });
+
+    if let Err(error) = &result {
+        diag_ctx.emit(error.to_diagnostic());
+    }
+
+    result
 }

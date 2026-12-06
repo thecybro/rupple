@@ -91,7 +91,13 @@ pub fn run() -> Result<()> {
     let path = PathBuf::from(path);
     let mut provider = FileSystemSource;
     let mut diagnostics = DiagCtx::new();
-    let typed_crate = checked_crate(&path, &mut provider, &mut diagnostics)?;
+    let typed_crate = match checked_crate(&path, &mut provider, &mut diagnostics) {
+        Ok(typed_crate) => typed_crate,
+        Err(error) => {
+            report_diagnostics(&diagnostics);
+            return Err(Error::Frontend(error));
+        }
+    };
     let _result = Interpreter::new().evaluate(&typed_crate)?;
     Ok(())
 }
@@ -106,8 +112,20 @@ pub fn run_from_source(filename: &str, source: &str) -> Result<Value> {
         text: source.to_owned(),
     };
     let mut diagnostics = DiagCtx::new();
-    let typed_crate = checked_crate(&path, &mut provider, &mut diagnostics)?;
+    let typed_crate = match checked_crate(&path, &mut provider, &mut diagnostics) {
+        Ok(typed_crate) => typed_crate,
+        Err(error) => {
+            report_diagnostics(&diagnostics);
+            return Err(Error::Frontend(error));
+        }
+    };
     Ok(Interpreter::new().evaluate(&typed_crate)?)
+}
+
+fn report_diagnostics(diagnostics: &DiagCtx) {
+    for diagnostic in diagnostics.diagnostics() {
+        eprintln!("{}", diagnostic.render(diagnostics.source_map()));
+    }
 }
 
 #[cfg(test)]

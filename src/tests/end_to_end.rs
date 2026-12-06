@@ -8,6 +8,22 @@ use rupple_frontend::{
 
 use crate::{Error, Interpreter, Value, run_from_source};
 
+struct TestSources(HashMap<PathBuf, String>);
+
+impl SourceProvider for TestSources {
+    fn load(&mut self, requested_path: &Path) -> Result<LoadedSource, SourceLoadError> {
+        let Some(text) = self.0.get(requested_path).cloned() else {
+            return Err(SourceLoadError {
+                message: format!("missing test source {}", requested_path.display()),
+            });
+        };
+        Ok(LoadedSource {
+            path: requested_path.to_path_buf(),
+            text,
+        })
+    }
+}
+
 #[test]
 fn runs_source_through_frontend_and_interpreter_and_returns_main_value() {
     let source = r#"
@@ -30,24 +46,8 @@ fn runs_source_through_frontend_and_interpreter_and_returns_main_value() {
 
 #[test]
 fn qualified_call_resolves_module_and_executes_function() {
-    struct Sources(HashMap<PathBuf, String>);
-
-    impl SourceProvider for Sources {
-        fn load(&mut self, requested_path: &Path) -> Result<LoadedSource, SourceLoadError> {
-            let Some(text) = self.0.get(requested_path).cloned() else {
-                return Err(SourceLoadError {
-                    message: format!("missing test source {}", requested_path.display()),
-                });
-            };
-            Ok(LoadedSource {
-                path: requested_path.to_path_buf(),
-                text,
-            })
-        }
-    }
-
     let root = PathBuf::from("app/main.rpl");
-    let mut sources = Sources(HashMap::from([
+    let mut sources = TestSources(HashMap::from([
         (
             root.clone(),
             "mod math; fn main() -> int { return math::add(2, 3); }".to_string(),
@@ -62,6 +62,36 @@ fn qualified_call_resolves_module_and_executes_function() {
         .expect("qualified module call should type check");
 
     assert_eq!(Interpreter::new().evaluate(&typed), Ok(Value::Integer(5)));
+}
+
+#[test]
+fn missing_module_load_emits_diagnostic_at_module_declaration() {
+    let root = PathBuf::from("app/main.rpl");
+    let mut sources = TestSources(HashMap::from([(
+        root.clone(),
+        "mod missing; fn main() {}".to_string(),
+    )]));
+    let mut diag_ctx = DiagCtx::new();
+
+    let error = checked_crate(&root, &mut sources, &mut diag_ctx)
+        .expect_err("missing child module should fail loading");
+    assert!(matches!(error, FrontendError::ModuleLoad(_)));
+
+    let [diagnostic] = diag_ctx.diagnostics() else {
+        panic!("expected exactly one emitted diagnostic");
+    };
+    assert!(diagnostic.message.contains("app/missing.rpl"));
+    let label = &diagnostic.labels[0];
+    let source = diag_ctx
+        .source_map()
+        .file(label.span.source)
+        .expect("declaration span should resolve to the parent source");
+    assert_eq!(&source.text()[label.span.start..label.span.end], "missing");
+    assert!(
+        diagnostic
+            .render(diag_ctx.source_map())
+            .contains("app/main.rpl:1:")
+    );
 }
 
 #[test]
@@ -84,5 +114,33 @@ fn frontend_error_retains_a_precise_source_span() {
     assert_eq!(
         &source[diagnostic.span.start..diagnostic.span.end],
         "false + 2"
+    );
+}
+
+#[test]
+fn checked_crate_emits_diagnostic_into_the_shared_context() {
+    let root = PathBuf::from("app/main.rpl");
+    let source = "fn main() -> int { return false + 2; }";
+    let mut sources = TestSources(HashMap::from([(root.clone(), source.to_string())]));
+    let mut diag_ctx = DiagCtx::new();
+
+    let error = checked_crate(&root, &mut sources, &mut diag_ctx)
+        .expect_err("invalid arithmetic should fail type checking");
+    assert!(matches!(error, FrontendError::TypeCheck(_)));
+
+    let [diagnostic] = diag_ctx.diagnostics() else {
+        panic!("expected exactly one emitted diagnostic");
+    };
+    assert!(diagnostic.message.contains("cannot be applied"));
+    let label = &diagnostic.labels[0];
+    let file = diag_ctx
+        .source_map()
+        .file(label.span.source)
+        .expect("diagnostic span should resolve to loaded source");
+    assert_eq!(&file.text()[label.span.start..label.span.end], "false + 2");
+    assert!(
+        diagnostic
+            .render(diag_ctx.source_map())
+            .contains("app/main.rpl:1:")
     );
 }
