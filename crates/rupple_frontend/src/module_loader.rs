@@ -165,7 +165,7 @@ impl<P: SourceProvider> LoaderState<'_, P> {
                 let child_path = module_file_path(&child_directory, &child_name.node);
                 self.load_module(
                     &child_path,
-                    Some(id.clone()),
+                    Some(id),
                     Some(child_name.clone()),
                     Some(*visibility),
                     Some(child_name.span),
@@ -178,7 +178,7 @@ impl<P: SourceProvider> LoaderState<'_, P> {
         self.active_paths.remove(&canonical_path);
         let module_index = id.index();
         self.modules[module_index] = Some(RawModule {
-            id: id.clone(),
+            id,
             parent,
             name,
             visibility,

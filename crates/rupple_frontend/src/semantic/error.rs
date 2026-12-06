@@ -1,4 +1,4 @@
-use crate::{RawExpr, Span, Spanned, ToDiagnostic, UnaryFixity, Diagnostic, diagnostic_at};
+use crate::{Diagnostic, RawExpr, Span, Spanned, ToDiagnostic, UnaryFixity, diagnostic_at};
 
 use crate::{
     ArithmeticOp, Type,
@@ -83,7 +83,7 @@ pub enum TypeError {
 }
 
 /// Implements the `ToDiagnostic` trait for `TypeDiagnostic`
-/// which allows anything with instance of `TypeDiagnostic` to 
+/// which allows anything with instance of `TypeDiagnostic` to
 /// call the `ToDiagnostic` methods on it
 impl ToDiagnostic for TypeDiagnostic {
     fn to_diagnostic(&self) -> Diagnostic {
@@ -99,9 +99,7 @@ impl ToDiagnostic for TypeDiagnostic {
             TypeError::DuplicateFunctionDeclaration(name) => {
                 format!("function `{name}` is declared more than once in this module")
             }
-            TypeError::InvalidMutationTarget => {
-                "this expression cannot be mutated".to_string()
-            }
+            TypeError::InvalidMutationTarget => "this expression cannot be mutated".to_string(),
             TypeError::ImmutableAssignment(name) => {
                 format!("cannot assign to immutable variable `{name}`")
             }
@@ -115,9 +113,7 @@ impl ToDiagnostic for TypeDiagnostic {
                 left,
                 operator,
                 right,
-            } => format!(
-                "operator `{operator:?}` cannot be applied to `{left}` and `{right}`"
-            ),
+            } => format!("operator `{operator:?}` cannot be applied to `{left}` and `{right}`"),
             TypeError::InvalidComparisonOperation {
                 left,
                 operator,

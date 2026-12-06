@@ -1,9 +1,7 @@
 pub use rupple_diagnostics::{
     DiagCtx, Diagnostic, SourceFile, SourceId, SourceLocation, SourceMap, Span, Spanned,
 };
-pub use rupple_diagnostics::{
-    diagnostic_at, diagnostic_optional_span
-};
+pub use rupple_diagnostics::{diagnostic_at, diagnostic_optional_span};
 
 /// Trait to convert any type (ideally a layer specific diagnostic)
 /// into `Diagnostic` from the `rupple_diagnostics` crate

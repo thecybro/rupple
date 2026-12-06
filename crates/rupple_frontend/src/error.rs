@@ -1,7 +1,7 @@
 use std::path::PathBuf;
 
 use crate::{
-    Diagnostic, ToDiagnostic, LexDiagnostic, ParseDiagnostic, Span, TypeDiagnostic,
+    Diagnostic, LexDiagnostic, ParseDiagnostic, Span, ToDiagnostic, TypeDiagnostic,
     diagnostic_optional_span,
 };
 
@@ -88,7 +88,7 @@ impl ToDiagnostic for FrontendError {
             Self::Lex(error) => error.to_diagnostic(),
             Self::Parse(error) => error.to_diagnostic(),
             Self::ModuleLoad(error) => error.to_diagnostic(),
-            Self::TypeCheck(error) => error.to_diagnostic()
+            Self::TypeCheck(error) => error.to_diagnostic(),
         }
     }
 }

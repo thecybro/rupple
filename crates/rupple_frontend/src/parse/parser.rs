@@ -111,12 +111,10 @@ impl<'a> Parser<'a> {
                 ))
             }
             TokenKind::Keyword(Keyword::Fn) => self.parse_function_item(visibility, start),
-            _ => {
-                return Err(parse_diagnostic(
-                    ParseError::InvalidStatementOutsideFunction(current.lexeme.to_string()),
-                    span(self.source_id, start, current.span.end),
-                ));
-            }
+            _ => Err(parse_diagnostic(
+                ParseError::InvalidStatementOutsideFunction(current.lexeme.to_string()),
+                span(self.source_id, start, current.span.end),
+            )),
         }
     }
 
@@ -131,12 +129,10 @@ impl<'a> Parser<'a> {
                 self.parse_assign_stmt()
             }
             TokenKind::Identifier => self.parse_expression_stmt(),
-            _ => {
-                return Err(parse_diagnostic(
-                    ParseError::InvalidStatement(current.lexeme.to_string()),
-                    current.span,
-                ));
-            }
+            _ => Err(parse_diagnostic(
+                ParseError::InvalidStatement(current.lexeme.to_string()),
+                current.span,
+            )),
         }
     }
 

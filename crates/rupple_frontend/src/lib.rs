@@ -15,8 +15,8 @@ pub use module_loader::{LoadedSource, SourceLoadError, SourceProvider};
 pub use parse::*;
 pub use semantic::*;
 pub use source::{
-    DiagCtx, Diagnostic, ToDiagnostic, SourceFile, SourceId, SourceLocation, SourceMap, Span, Spanned,
-    diagnostic_at, diagnostic_optional_span
+    DiagCtx, Diagnostic, SourceFile, SourceId, SourceLocation, SourceMap, Span, Spanned,
+    ToDiagnostic, diagnostic_at, diagnostic_optional_span,
 };
 
 use crate::module_loader::load_crate;

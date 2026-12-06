@@ -9,12 +9,12 @@ members = [
 
 [package]
 name = "rupple"
-version = "0.1.0"
+version = "0.2.0"
 edition = "2024"
 description = "A minimal language with rust-like syntax that aims to make writing programs easier for programmers without taking away security"
 readme = "README.md"
 license = "MIT"
-repository = "https://github.com/thecybro/Rupple"
+repository = "https://github.com/thecybro/rupple"
 keywords = ["language", "parser", "lexer", "compiler", "rupple"]
 categories = ["compilers"]
 
@@ -42,6 +42,6 @@ codegen-units = 1
 strip = "symbols"
 
 [dependencies]
-rupple_diagnostics = { path = "crates/rupple_diagnostics", version = "0.1.0" }
-rupple_frontend = { path = "crates/rupple_frontend", version = "0.1.0" }
+# rupple_diagnostics = { path = "crates/rupple_diagnostics", version = "0.1.0" }
+rupple_frontend = { path = "crates/rupple_frontend", version = "0.2.0" }
 rupple_interpreter = { path = "crates/rupple_interpreter", version = "0.1.0" }

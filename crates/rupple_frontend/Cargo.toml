@@ -1,11 +1,11 @@
 [package]
 name = "rupple_frontend"
-version = "0.1.0"
+version = "0.2.0"
 edition = "2024"
 description = "Frontend module of the rupple language"
 readme = "README.md"
 license = "MIT"
-repository = "https://github.com/thecybro/Rupple"
+repository = "https://github.com/thecybro/rupple"
 keywords = ["language", "parser", "lexer", "compiler", "rupple"]
 categories = ["compilers"]
 

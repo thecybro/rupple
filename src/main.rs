@@ -11,7 +11,7 @@
 fn main() -> rupple::Result<()> {
     // We could get the exact error emited by rupple printed here
     // but I prefer to see the error message diagnostics system renders
-    // 
+    //
     // But still, if I/we want to see the exact error printed here;
     // we can just write rupple::run() in the main's body
     // and have main return rupple::Result<()>

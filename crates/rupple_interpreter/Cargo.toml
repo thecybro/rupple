@@ -5,7 +5,7 @@ edition = "2024"
 description = "Interpreter of the rupple language"
 readme = "README.md"
 license = "MIT"
-repository = "https://github.com/thecybro/Rupple"
+repository = "https://github.com/thecybro/rupple"
 keywords = ["language", "compiler", "interpreter", "rupple"]
 categories = ["compilers"]
 
@@ -13,4 +13,4 @@ categories = ["compilers"]
 doctest = false
 
 [dependencies]
-rupple_frontend = { path = "../rupple_frontend", version = "0.1.0" }
+rupple_frontend = { path = "../rupple_frontend", version = "0.2.0" }

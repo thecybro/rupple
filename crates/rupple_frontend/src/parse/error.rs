@@ -1,5 +1,4 @@
-
-use crate::{Span, Spanned, Diagnostic, ToDiagnostic, diagnostic_at};
+use crate::{Diagnostic, Span, Spanned, ToDiagnostic, diagnostic_at};
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum LexError {
@@ -37,7 +36,7 @@ pub(super) fn parse_diagnostic(node: ParseError, span: Span) -> ParseDiagnostic 
 }
 
 /// Implements the `ToDiagnostic` trait for `LexDiagnostic`
-/// which allows anything with instance of `LexDiagnostic` to 
+/// which allows anything with instance of `LexDiagnostic` to
 /// call the `ToDiagnostic` methods on it
 impl ToDiagnostic for LexDiagnostic {
     fn to_diagnostic(&self) -> Diagnostic {
@@ -52,10 +51,7 @@ impl ToDiagnostic for LexDiagnostic {
                 } else {
                     "unterminated string literal".to_string()
                 };
-                (
-                    msg,
-                    "string starts here but is not terminated"
-                )
+                (msg, "string starts here but is not terminated")
             }
         };
         diagnostic_at(message, self.span, label)
@@ -63,7 +59,7 @@ impl ToDiagnostic for LexDiagnostic {
 }
 
 /// Implements the `ToDiagnostic` trait for `ParseDiagnostic`
-/// which allows anything with instance of `ParseDiagnostic` to 
+/// which allows anything with instance of `ParseDiagnostic` to
 /// call the `ToDiagnostic` methods on it
 impl ToDiagnostic for ParseDiagnostic {
     fn to_diagnostic(&self) -> Diagnostic {
