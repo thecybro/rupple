@@ -2,5 +2,11 @@
 name = "rupple_diagnostics"
 version = "0.1.0"
 edition = "2024"
+description = "Diagnostics crate for the rupple language"
+readme = "README.md"
+license = "MIT"
+repository = "https://github.com/thecybro/rupple"
+keywords = ["language", "parser", "lexer", "compiler", "rupple"]
+categories = ["compilers"]
 
 [dependencies]
