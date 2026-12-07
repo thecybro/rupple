@@ -8,3 +8,6 @@ exp/
 # These are in the experimental phase for now, will push later
 src/stdlib/
 src/core/
+
+# Where the codegen will output the C code and its binary
+build/

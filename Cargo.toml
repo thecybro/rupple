@@ -3,7 +3,8 @@ resolver = "3"
 members = [
     "crates/rupple_diagnostics",
     "crates/rupple_frontend",
-    "crates/rupple_interpreter"
+    "crates/rupple_interpreter",
+    "crates/rupple_c_codegen",
 ]
 
 
@@ -11,7 +12,7 @@ members = [
 name = "rupple"
 version = "0.2.0"
 edition = "2024"
-description = "A minimal language with rust-like syntax that aims to make writing programs easier for programmers without taking away security"
+description = "A minimal language with rust-like syntax that compiles down to native C"
 readme = "README.md"
 license = "MIT"
 repository = "https://github.com/thecybro/rupple"
@@ -45,3 +46,4 @@ strip = "symbols"
 # rupple_diagnostics = { path = "crates/rupple_diagnostics", version = "0.1.0" }
 rupple_frontend = { path = "crates/rupple_frontend", version = "0.2.0" }
 rupple_interpreter = { path = "crates/rupple_interpreter", version = "0.1.0" }
+rupple_c_codegen = { path = "crates/rupple_c_codegen", version = "0.1.0" }

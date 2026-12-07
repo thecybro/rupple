@@ -1,0 +1,7 @@
+[package]
+name = "rupple_c_codegen"
+version = "0.1.0"
+edition = "2024"
+
+[dependencies]
+rupple_frontend = { path = "../rupple_frontend", version = "0.2.0" }

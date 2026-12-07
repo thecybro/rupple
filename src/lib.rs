@@ -13,6 +13,7 @@ use rupple_frontend::{
     DiagCtx, FrontendError, LoadedSource, SourceLoadError, SourceProvider, checked_crate,
 };
 pub use rupple_interpreter::{EvalError, Interpreter, Value};
+pub use rupple_c_codegen::generate;
 
 const INFO: &str = concat!(env!("CARGO_PKG_NAME"), " v", env!("CARGO_PKG_VERSION"));
 
@@ -98,7 +99,8 @@ pub fn run() -> Result<()> {
             return Err(Error::Frontend(error));
         }
     };
-    let _result = Interpreter::new().evaluate(&typed_crate)?;
+    // let _result = Interpreter::new().evaluate(&typed_crate)?;
+    generate(&typed_crate);
     Ok(())
 }
 
