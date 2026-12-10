@@ -1,17 +1,17 @@
 //! The [`CEmitter`] takes a TypedCrate and respective modules, statements, expressions
 //! etc and creates a C code from them
-//! 
+//!
 //! Note that the function, variable, parameter/argument names are all mangled based on their
 //! respective ids
-//! 
+//!
 //! For example a function would get the name involving the parent modules id, and its id from
 //! inside that module
 //! And a binding (variable, argument/parameter) would get names involving the parent modules id,
 //! its id from inside that module and the binding id of that specific variable, argument/parameter
 
 use rupple_frontend::{
-    ArithmeticOp, AssignOp, ComparisonOp, FunctionId, Type, TypedCrate, TypedExpr, TypedExprKind,
-    TypedFunction, TypedStmt, TypedStmtKind, FunctionParameter, UnaryFixity, UnaryOp,
+    ArithmeticOp, AssignOp, ComparisonOp, FunctionId, FunctionParameter, Type, TypedCrate,
+    TypedExpr, TypedExprKind, TypedFunction, TypedStmt, TypedStmtKind, UnaryFixity, UnaryOp,
 };
 
 use crate::{
@@ -43,7 +43,8 @@ impl CEmitter {
     /// This returns an owned iterator of headers which the consumer
     /// can inspect to know which link commands to run
     pub fn headers(&self) -> Box<[String]> {
-        let headers = self.headers
+        let headers = self
+            .headers
             .iter()
             .map(|header| header.to_string())
             .collect::<Vec<String>>();
@@ -62,7 +63,7 @@ impl CEmitter {
         }
 
         // Get the root module (typically `main.rpl` file)
-        // Note that the root module can have any name; 
+        // Note that the root module can have any name;
         // having `main` is not mandatory
         let root = krate
             .module(krate.root)
@@ -107,7 +108,7 @@ impl CEmitter {
 
     /// Emits the C's main() function and simply calls our root method
     /// which has a mangled name based on its `id`
-    /// 
+    ///
     /// ## For example
     /// ```no_run
     /// // This is almost exactly the main function emited by `rupple`'s
@@ -119,7 +120,7 @@ impl CEmitter {
     /// ```
     fn emit_c_entry_point(&mut self, entry_id: FunctionId) {
         let entry_name = entry_id.to_c_name();
-        
+
         self.output.push_str("int main(void) {\n");
         self.output.push_str("    ");
         self.output.push_str(&format!("{entry_name}();\n"));
@@ -136,13 +137,13 @@ impl CEmitter {
     fn emit_function_declaration(&mut self, function: &TypedFunction) -> Result<()> {
         let return_type = self.c_type(function.return_type)?;
         let name = function.id.to_c_name();
-        
+
         self.output.push_str(&format!("{return_type} {name}"));
-                
+
         self.output.push('(');
         self.emit_parameters(&function.parameters)?;
         self.output.push_str(");\n");
-        
+
         Ok(())
     }
 
@@ -166,12 +167,12 @@ impl CEmitter {
                 return Err(CodegenError::UnsupportedType(Type::Unit));
             }
 
-            // Get the C type from rupple type; 
+            // Get the C type from rupple type;
             let ty = self.c_type(parameter.ty)?;
-            
+
             self.output.push_str(ty);
             self.output.push(' ');
-            
+
             self.output.push_str(&parameter.binding.to_c_name());
         }
         Ok(())
@@ -186,12 +187,12 @@ impl CEmitter {
     /// ```
     fn emit_function(&mut self, function: &TypedFunction) -> Result<()> {
         let return_type = self.c_type(function.return_type)?;
-        
+
         self.output.push_str(return_type);
         self.output.push(' ');
-        
+
         self.output.push_str(&function.id.to_c_name());
-        
+
         self.output.push('(');
         self.emit_parameters(&function.parameters)?;
         self.output.push_str(") {\n");
@@ -219,22 +220,19 @@ impl CEmitter {
                 expression,
                 ..
             } => {
-
                 // It is unlikely but if somehow the Typechecker hasn't put the appropriate type
                 // into the identifiers type (which should be non unit); we must throw an error
                 // here because we can't declare an identifier with no type
                 if *ty == Type::Unit {
                     return Err(CodegenError::UnsupportedType(Type::Unit));
                 }
-                
+
                 let c_ty = self.c_type(*ty)?;
                 let name = binding.to_c_name();
-                
+
                 self.emit_indent();
-                self.output.push_str(
-                    &format!("{c_ty} {name} = ")
-                );
-                
+                self.output.push_str(&format!("{c_ty} {name} = "));
+
                 self.emit_expression(expression)?;
                 self.output.push_str(";\n");
             }
@@ -247,16 +245,16 @@ impl CEmitter {
                 ..
             } => {
                 self.emit_indent();
-                
+
                 let name = binding.to_c_name();
                 let op = match operator {
                     AssignOp::Assign => "=",
                     AssignOp::AddAssign => "+=",
                     AssignOp::SubtractAssign => "-=",
                 };
-                
+
                 self.output.push_str(&format!("{name} {op} "));
-                
+
                 self.emit_expression(expression)?;
                 self.output.push_str(";\n");
             }
@@ -310,10 +308,8 @@ impl CEmitter {
         body: &[TypedStmt],
     ) -> Result<()> {
         self.emit_indent();
-        self.output.push_str(
-            &format!("{keyword} (")
-        );
-        
+        self.output.push_str(&format!("{keyword} ("));
+
         self.emit_expression(condition)?;
         self.output.push_str(") {\n");
 
@@ -382,7 +378,7 @@ impl CEmitter {
             } => {
                 self.output.push_str(&function.to_c_name());
                 self.output.push('(');
-                
+
                 for (index, argument) in arguments.iter().enumerate() {
                     if index > 0 {
                         self.output.push_str(", ");
@@ -442,9 +438,9 @@ impl CEmitter {
                     UnaryOp::Decrement => "--",
                     _ => return Err(CodegenError::UnsupportedUnaryOperator),
                 };
-                
+
                 self.output.push('(');
-                
+
                 if *fixity == UnaryFixity::Prefix {
                     self.output.push_str(operator);
                     self.emit_expression(operand)?;
@@ -452,7 +448,7 @@ impl CEmitter {
                     self.emit_expression(operand)?;
                     self.output.push_str(operator);
                 }
-                
+
                 self.output.push(')');
             }
             _ => return Err(CodegenError::UnsupportedExpression),
@@ -472,14 +468,12 @@ impl CEmitter {
     ) -> Result<()> {
         self.output.push('(');
         self.emit_expression(left)?;
-                
-        self.output.push_str(
-            &format!(" {operator} ")
-        );
-        
+
+        self.output.push_str(&format!(" {operator} "));
+
         self.emit_expression(right)?;
         self.output.push(')');
-        
+
         Ok(())
     }
 }
@@ -517,7 +511,7 @@ impl CEmitter {
         for header in &self.headers {
             headers.push_str(&format!("#include <{header}.h>\n"));
         }
-        
+
         headers.push('\n');
         self.output.insert_str(0, &headers);
     }
