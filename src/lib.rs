@@ -1,8 +1,9 @@
 //! Rupple's host-side entry points. The frontend owns loading and checking;
 //! the experimental interpreter consumes only the resulting typed crate.
 
-use std::path::{Path, PathBuf};
+use std::{fs, io::Write, path::{Path, PathBuf}};
 
+pub use rupple_c_codegen::{CodegenError, CCodegen};
 pub use rupple_frontend::{
     ArithmeticOp, AssignOp, ComparisonOp, Diagnostic, FunctionId, ModuleId, SourceFile, SourceId,
     SourceLocation, SourceMap, Span, Spanned, Type, TypeDiagnostic, TypeError, TypedCrate,
@@ -13,7 +14,6 @@ use rupple_frontend::{
     DiagCtx, FrontendError, LoadedSource, SourceLoadError, SourceProvider, checked_crate,
 };
 pub use rupple_interpreter::{EvalError, Interpreter, Value};
-pub use rupple_c_codegen::generate;
 
 const INFO: &str = concat!(env!("CARGO_PKG_NAME"), " v", env!("CARGO_PKG_VERSION"));
 
@@ -22,6 +22,7 @@ pub enum Error {
     Frontend(FrontendError),
     Interpreter(EvalError),
     Io(String),
+    Codegen(CodegenError),
 }
 
 impl From<FrontendError> for Error {
@@ -33,6 +34,18 @@ impl From<FrontendError> for Error {
 impl From<EvalError> for Error {
     fn from(error: EvalError) -> Self {
         Self::Interpreter(error)
+    }
+}
+
+impl From<CodegenError> for Error {
+    fn from(error: CodegenError) -> Self {
+        Self::Codegen(error)
+    }
+}
+
+impl From<std::io::Error> for Error {
+    fn from(error: std::io::Error) -> Self {
+        Self::Io(error.to_string())
     }
 }
 
@@ -100,7 +113,18 @@ pub fn run() -> Result<()> {
         }
     };
     // let _result = Interpreter::new().evaluate(&typed_crate)?;
-    generate(&typed_crate);
+    let _generated_c: String = CCodegen::generate(&typed_crate)?; 
+
+    let path = Path::new("./build/main.c");
+
+    if let Some(parent) = path.parent() {
+        fs::create_dir_all(parent)?;
+    }
+
+    let mut file = std::fs::File::create(path)?;
+
+    file.write_all(_generated_c.as_bytes())?;
+    
     Ok(())
 }
 
