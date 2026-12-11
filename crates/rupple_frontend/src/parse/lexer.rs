@@ -1,6 +1,6 @@
 use super::{LexedOutput, Token};
 
-use crate::language::{Type, BooleanVal, Keyword, TokenKind};
+use crate::language::{BooleanVal, Keyword, TokenKind, Type};
 use crate::source::{SourceId, span};
 
 use super::{LexError, LexResult, lex_diagnostic};
@@ -157,6 +157,9 @@ impl<'a> Lexer<'a> {
             "for" => TokenKind::Keyword(Keyword::For),
             "while" => TokenKind::Keyword(Keyword::While),
             "fn" => TokenKind::Keyword(Keyword::Fn),
+
+            "extern" => TokenKind::Keyword(Keyword::Extern),
+
             "if" => TokenKind::Keyword(Keyword::If),
             "else" => TokenKind::Keyword(Keyword::Else),
             "return" => TokenKind::Keyword(Keyword::Return),

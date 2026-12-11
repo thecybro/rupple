@@ -96,6 +96,9 @@ pub enum Keyword {
     /// ```
     Fn,
 
+    /// Declares a function provided by a foreign ABI, initially only `extern "C" fn`.
+    Extern,
+
     /// ```text
     /// if true {
     ///     // body here

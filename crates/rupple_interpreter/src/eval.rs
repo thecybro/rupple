@@ -1,8 +1,8 @@
 use std::collections::HashMap;
 
 use rupple_frontend::{
-    ArithmeticOp, AssignOp, BindingId, ComparisonOp, FunctionId, TypedCrate, TypedExpr,
-    TypedExprKind, TypedStmt, TypedStmtKind, UnaryFixity, UnaryOp,
+    ArithmeticOp, AssignOp, BindingId, ComparisonOp, FunctionId, FunctionImplementation,
+    TypedCrate, TypedExpr, TypedExprKind, TypedStmt, TypedStmtKind, UnaryFixity, UnaryOp,
 };
 
 use super::{EnvId, Environment, EvalError, Flow, Interpreter, Result, Value};
@@ -211,7 +211,12 @@ impl Interpreter {
             self.define(parameter.binding, &parameter.name.node, value);
         }
 
-        let result = self.eval_block(&function.body, false);
+        let result = match &function.implementation {
+            FunctionImplementation::Rupple(body) => self.eval_block(body, false),
+            FunctionImplementation::ExternalC { symbol } => {
+                Err(EvalError::ExternalFunctionNotSupported(symbol.clone()))
+            }
+        };
         self.current = caller;
         match result? {
             Flow::Return(value) => Ok(value),

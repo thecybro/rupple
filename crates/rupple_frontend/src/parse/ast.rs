@@ -68,6 +68,14 @@ pub(crate) enum RawItemKind {
         return_type: Type,
         body: Box<[RawStmt]>,
     },
+    /// A foreign function declaration. Its source-level name is also the C symbol
+    /// for now; an explicit link-name annotation can be added when needed.
+    ExternalCFunction {
+        name: RawName,
+        visibility: Visibility,
+        parameters: Box<[RawFunctionParameter]>,
+        return_type: Type,
+    },
 }
 
 /// Expression and Statement kinds with spans

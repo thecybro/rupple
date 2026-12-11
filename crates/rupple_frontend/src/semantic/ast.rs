@@ -78,7 +78,18 @@ pub struct TypedFunction {
     /// Always explicit in the checked tree; omitted source annotations have
     /// already been resolved to the language's default return type.
     pub return_type: Type,
-    pub body: Box<[TypedStmt]>,
+    pub implementation: FunctionImplementation,
+}
+
+/// Whether a function is implemented in Rupple or supplied by a foreign ABI.
+#[derive(Debug, Clone, PartialEq)]
+pub enum FunctionImplementation {
+    Rupple(Box<[TypedStmt]>),
+    /// The declared name is the external C symbol. This is an explicit ABI
+    /// boundary, not a Rupple function body.
+    ExternalC {
+        symbol: String,
+    },
 }
 
 /// Identity of a local binding, unique within its function.

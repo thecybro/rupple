@@ -12,6 +12,7 @@ pub enum EvalError {
     MissingEntryPoint,
     EntryPointTakesArguments(usize),
     UnknownFunction(FunctionId),
+    ExternalFunctionNotSupported(String),
     MissingBinding(BindingId),
     UnsupportedStatement(TypedStmtKind),
     UnsupportedExpression(TypedExprKind),

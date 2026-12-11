@@ -7,18 +7,19 @@ use std::{
     path::{Path, PathBuf},
 };
 
-pub use rupple_c_codegen::{CCodegen, CodegenError};
+pub use rupple_c_codegen::{CArtifacts, CCodegen, CodegenError};
 pub use rupple_frontend::{
     ArithmeticOp, AssignOp, ComparisonOp, Diagnostic, FunctionId, ModuleId, SourceFile, SourceId,
     SourceLocation, SourceMap, Span, Spanned, Type, TypeDiagnostic, TypeError, TypedCrate,
     TypedExpr, TypedExprKind, TypedFunction, TypedModule, TypedStmt, TypedStmtKind, UnaryFixity,
     UnaryOp, Visibility,
 };
-use rupple_frontend::{
-    DiagCtx, FrontendError, LoadedSource, SourceLoadError, SourceLoadErrorKind, SourceProvider,
-    checked_crate,
-};
+use rupple_frontend::{DiagCtx, FrontendError, checked_crate};
 pub use rupple_interpreter::{EvalError, Interpreter, Value};
+
+mod provider;
+mod stdlib;
+use provider::{BundledStdProvider, FileSystemSource, InMemorySource};
 
 const INFO: &str = concat!(env!("CARGO_PKG_NAME"), " v", env!("CARGO_PKG_VERSION"));
 
@@ -56,59 +57,6 @@ impl From<std::io::Error> for Error {
 
 pub type Result<T> = std::result::Result<T, Error>;
 
-struct FileSystemSource;
-
-impl SourceProvider for FileSystemSource {
-    fn load(
-        &mut self,
-        requested_path: &Path,
-    ) -> std::result::Result<LoadedSource, SourceLoadError> {
-        let path = std::fs::canonicalize(requested_path).map_err(|error| SourceLoadError {
-            kind: if error.kind() == std::io::ErrorKind::NotFound {
-                SourceLoadErrorKind::NotFound
-            } else {
-                SourceLoadErrorKind::Other
-            },
-            message: error.to_string(),
-        })?;
-        let text = std::fs::read_to_string(&path).map_err(|error| SourceLoadError {
-            kind: if error.kind() == std::io::ErrorKind::NotFound {
-                SourceLoadErrorKind::NotFound
-            } else {
-                SourceLoadErrorKind::Other
-            },
-            message: error.to_string(),
-        })?;
-        Ok(LoadedSource { path, text })
-    }
-}
-
-struct InMemorySource {
-    path: PathBuf,
-    text: String,
-}
-
-impl SourceProvider for InMemorySource {
-    fn load(
-        &mut self,
-        requested_path: &Path,
-    ) -> std::result::Result<LoadedSource, SourceLoadError> {
-        if requested_path != self.path {
-            return Err(SourceLoadError {
-                kind: SourceLoadErrorKind::NotFound,
-                message: format!(
-                    "no in-memory source available at {}",
-                    requested_path.display()
-                ),
-            });
-        }
-        Ok(LoadedSource {
-            path: self.path.clone(),
-            text: self.text.clone(),
-        })
-    }
-}
-
 /// Load, check, and interpret the file supplied as the first CLI argument.
 /// The interpreter logs each binding store/update and the `main` return value.
 pub fn run() -> Result<()> {
@@ -118,8 +66,9 @@ pub fn run() -> Result<()> {
         println!("{INFO}");
         return Ok(());
     };
-    let path = PathBuf::from(path);
-    let mut provider = FileSystemSource;
+    let path = fs::canonicalize(PathBuf::from(path))?;
+    let filesystem = FileSystemSource;
+    let mut provider = BundledStdProvider::new(filesystem, &path);
     let mut diagnostics = DiagCtx::new();
     let typed_crate = match checked_crate(&path, &mut provider, &mut diagnostics) {
         Ok(typed_crate) => typed_crate,
@@ -129,17 +78,36 @@ pub fn run() -> Result<()> {
         }
     };
     // let _result = Interpreter::new().evaluate(&typed_crate)?;
-    let _generated_c: String = CCodegen::generate(&typed_crate)?;
+    // Codegen deliberately returns distinct translation units: application code,
+    // Rupple std code, and (when required) the hosted C runtime are not merged.
+    let artifacts = CCodegen::generate(&typed_crate)?;
+    let build_dir = Path::new("./build");
 
-    let path = Path::new("./build/main.c");
+    fs::create_dir_all(build_dir)?;
+    write_artifact(&build_dir.join("main.c"), &artifacts.application)?;
 
-    if let Some(parent) = path.parent() {
-        fs::create_dir_all(parent)?;
+    if let Some(source) = artifacts.standard_library {
+        write_artifact(&build_dir.join("rupple_std.c"), &source)?;
+    }
+    if let Some(header) = artifacts.standard_header {
+        write_artifact(&build_dir.join("rupple_std.h"), &header)?;
     }
 
-    let mut file = std::fs::File::create(path)?;
+    let has_runtime = CCodegen::has_runtime_in_std(&typed_crate);
 
-    file.write_all(_generated_c.as_bytes())?;
+    // Runtime assets belong to the compiler driver, not language codegen. The
+    // driver writes the hosted runtime bundle only if std's typed module tree
+    // actually declares an external C function.
+    if has_runtime {
+        write_artifact(
+            &build_dir.join("rupple_runtime.c"),
+            stdlib::HOSTED_RUNTIME.source,
+        )?;
+        write_artifact(
+            &build_dir.join("rupple_runtime.h"),
+            stdlib::HOSTED_RUNTIME.header,
+        )?;
+    }
 
     Ok(())
 }
@@ -149,10 +117,8 @@ pub fn run() -> Result<()> {
 /// inspect program results without adding a print builtin to the language.
 pub fn run_from_source(filename: &str, source: &str) -> Result<Value> {
     let path = PathBuf::from(filename);
-    let mut provider = InMemorySource {
-        path: path.clone(),
-        text: source.to_owned(),
-    };
+    let in_memory = InMemorySource::new(path.clone(), source.to_owned());
+    let mut provider = BundledStdProvider::new(in_memory, &path);
     let mut diagnostics = DiagCtx::new();
     let typed_crate = match checked_crate(&path, &mut provider, &mut diagnostics) {
         Ok(typed_crate) => typed_crate,
@@ -162,6 +128,14 @@ pub fn run_from_source(filename: &str, source: &str) -> Result<Value> {
         }
     };
     Ok(Interpreter::new().evaluate(&typed_crate)?)
+}
+
+/// Create or replace one generated file with the contents returned by codegen.
+/// The CLI owns artifact paths; the codegen crate only describes artifact contents.
+fn write_artifact(path: &Path, contents: &str) -> Result<()> {
+    let mut file = std::fs::File::create(path)?;
+    file.write_all(contents.as_bytes())?;
+    Ok(())
 }
 
 fn report_diagnostics(diagnostics: &DiagCtx) {
