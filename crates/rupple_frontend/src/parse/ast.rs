@@ -5,7 +5,7 @@ use crate::{
 
 use crate::language::{ArithmeticOp, AssignOp, ComparisonOp, Type, UnaryFixity, UnaryOp};
 
-use super::BooleanVal;
+use crate::language::BooleanVal;
 use crate::source::Spanned;
 
 /// One parsed Source file with its SourceId

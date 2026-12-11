@@ -1,6 +1,6 @@
-use super::{BooleanVal, Keyword, LexedOutput, Token, TokenKind};
+use super::{LexedOutput, Token};
 
-use crate::language::Type;
+use crate::language::{Type, BooleanVal, Keyword, TokenKind};
 use crate::source::{SourceId, span};
 
 use super::{LexError, LexResult, lex_diagnostic};

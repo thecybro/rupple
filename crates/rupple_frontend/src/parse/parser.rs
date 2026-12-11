@@ -1,8 +1,8 @@
 use super::{
-    Keyword, LexedOutput, ParsedModule, RawExpr, RawExprKind, RawFunctionParameter, RawStmt,
-    RawStmtKind, Token, TokenKind,
+    LexedOutput, ParsedModule, RawExpr, RawExprKind, RawFunctionParameter, RawStmt,
+    RawStmtKind, Token,
 };
-use crate::language::{ArithmeticOp, AssignOp, ComparisonOp, Type, UnaryFixity, UnaryOp};
+use crate::language::{Keyword, TokenKind, ArithmeticOp, AssignOp, ComparisonOp, Type, UnaryFixity, UnaryOp};
 use crate::module::Visibility;
 use crate::source::{SourceId, span, spanned};
 use crate::{RawItem, RawItemKind};
