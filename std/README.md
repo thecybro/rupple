@@ -20,15 +20,22 @@ runtime functions it calls. It is intentionally split into two layers:
    must not reproduce its mangling algorithm.
 4. `std/io.rpl` calls the private `extern "C"` declaration. Its declared name
    is intentionally the exact foreign ABI symbol, not a Rupple-mangled name.
-5. Generated std C includes `rupple_runtime.h`; the hosted runtime C file
-   defines the same C symbol. The application, std C, and runtime C are compiled
-   as separate translation units and linked together.
+5. Generated std C contains the external function prototype derived from its
+   checked declaration. The compiler driver links the application and std C
+   against a target-compatible `librupple_runtime.a`; runtime C source is not
+   copied into the project build directory.
 
-The C ABI name is explicit because it must match a separately compiled C
-function. It is versioned (`rpl_rt_v1_...`) so an ABI change can introduce a new
-symbol rather than silently changing the contract. This is distinct from
+The C ABI name is explicit because it must match a function in the separately
+compiled runtime archive. It is versioned (`rpl_v1_rt_...`) so an ABI change can
+introduce a new symbol rather than silently changing the contract. This is distinct from
 Rupple's public std symbol, which is compiler-generated from the stable logical
 API path.
+
+The driver first checks `RUPPLE_SYSROOT/lib/rupple/<host-target>/` for an
+installed runtime archive, then checks the compiler's install-relative sysroot.
+For development/first use, it compiles the bundled runtime once into the user's
+Rupple cache and links that archive on later builds. `RUPPLE_CACHE_DIR` can
+select the cache root; otherwise the platform cache directory is used.
 
 ## Current scope
 

@@ -102,9 +102,8 @@ impl<'a> CEmitter<'a> {
             OutputUnit::StandardLibrary => {
                 self.output.push_str("#include \"rupple_std.h\"\n");
 
-                if has_external_c_functions_in_std(krate) {
-                    self.output.push_str("#include \"rupple_runtime.h\"\n");
-                }
+                // Foreign declarations are emitted from checked signatures. The
+                // runtime archive is linked by the driver and needs no generated header.
                 self.output.push('\n');
                 self.emit_functions(krate)?;
             }
@@ -607,7 +606,7 @@ fn standard_symbol(
     }
     // Till now; the vector includes [func_name, parent1_name, root_parent_name];
     // We do .reverse() to make it [root_parent_name, parent1_name, func_name];
-    // 
+    //
     // Because name should start from the root and goto the last child;
     // not the otherway around
     segments.reverse();
@@ -615,7 +614,7 @@ fn standard_symbol(
     let mut symbol = String::from("rpl_v1");
     for segment in segments {
         symbol.push_str(&format!("_{segment}_"));
-        
+
         for byte in segment.as_bytes() {
             // Adds the 2 digit hex of the u8(byte) segment
             symbol.push_str(&format!("{byte:02x}"));

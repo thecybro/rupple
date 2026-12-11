@@ -100,8 +100,8 @@ fn std_print_emits_separate_application_and_standard_library_artifacts() {
             .application
             .contains(&format!("{public_symbol}(42)"))
     );
-    assert!(std_c.contains("#include \"rupple_runtime.h\""));
-    assert!(std_c.contains("rpl_rt_v1_print_i64"));
+    assert!(!std_c.contains("rupple_runtime.h"));
+    assert!(std_c.contains("rpl_v1_rt_print_i64"));
     assert!(std_c.contains(public_symbol));
     assert!(CCodegen::has_runtime_in_std(&typed));
 }
