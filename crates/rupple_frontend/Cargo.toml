@@ -9,8 +9,6 @@ repository = "https://github.com/thecybro/rupple"
 keywords = ["language", "parser", "lexer", "compiler", "rupple"]
 categories = ["compilers"]
 
-[lib]
-doctest = false
 
 [dependencies]
 rupple_diagnostics = { path = "../rupple_diagnostics", version = "0.1.0" }

@@ -5,7 +5,7 @@ use crate::{
 
 use crate::language::{ArithmeticOp, AssignOp, ComparisonOp, Type, UnaryFixity, UnaryOp};
 
-use super::BooleanVal;
+use crate::language::BooleanVal;
 use crate::source::Spanned;
 
 /// One parsed Source file with its SourceId
@@ -67,6 +67,14 @@ pub(crate) enum RawItemKind {
         parameters: Box<[RawFunctionParameter]>,
         return_type: Type,
         body: Box<[RawStmt]>,
+    },
+    /// A foreign function declaration. Its source-level name is also the C symbol
+    /// for now; an explicit link-name annotation can be added when needed.
+    ExternalCFunction {
+        name: RawName,
+        visibility: Visibility,
+        parameters: Box<[RawFunctionParameter]>,
+        return_type: Type,
     },
 }
 

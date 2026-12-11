@@ -1,0 +1,11 @@
+
+pub mod add;
+pub mod sub;
+
+pub fn add(a: int, b: int) -> int {
+    return add::add(a, b);
+}
+
+pub fn sub(a: int, b: int) -> int {
+    return sub::sub(a, b);
+}

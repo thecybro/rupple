@@ -2,11 +2,15 @@ use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 
 use rupple_frontend::{
-    ArithmeticOp, DiagCtx, FrontendError, LoadedSource, SourceLoadError, SourceProvider, Type,
-    TypeError, checked_crate,
+    ArithmeticOp, DiagCtx, FrontendError, LoadedSource, SourceLoadError, SourceLoadErrorKind,
+    SourceProvider, Type, TypeError, checked_crate,
 };
 
-use crate::{Error, Interpreter, Value, run_from_source};
+use crate::{
+    CCodegen, Error, Interpreter, Value,
+    provider::{BundledStdProvider, InMemorySource},
+    run_from_source,
+};
 
 struct TestSources(HashMap<PathBuf, String>);
 
@@ -14,6 +18,7 @@ impl SourceProvider for TestSources {
     fn load(&mut self, requested_path: &Path) -> Result<LoadedSource, SourceLoadError> {
         let Some(text) = self.0.get(requested_path).cloned() else {
             return Err(SourceLoadError {
+                kind: SourceLoadErrorKind::NotFound,
                 message: format!("missing test source {}", requested_path.display()),
             });
         };
@@ -62,6 +67,43 @@ fn qualified_call_resolves_module_and_executes_function() {
         .expect("qualified module call should type check");
 
     assert_eq!(Interpreter::new().evaluate(&typed), Ok(Value::Integer(5)));
+}
+
+#[test]
+fn std_print_emits_separate_application_and_standard_library_artifacts() {
+    let root = PathBuf::from("main.rpl");
+    let project_source = InMemorySource::new(
+        root.clone(),
+        "mod std; fn main() { std::io::print(42); }".to_string(),
+    );
+    let mut sources = BundledStdProvider::new(project_source, &root);
+    let mut diag_ctx = DiagCtx::new();
+    let typed = checked_crate(&root, &mut sources, &mut diag_ctx)
+        .expect("std print program should load bundled std and type check");
+    let artifacts = CCodegen::generate(&typed).expect("std print should generate C");
+
+    assert!(artifacts.application.contains("#include \"rupple_std.h\""));
+
+    let std_c = artifacts.standard_library.expect("std C output");
+    let std_header = artifacts.standard_header.expect("std API header");
+    let public_symbol = std_header
+        .lines()
+        .find(|line| line.trim_end().ends_with(";") && line.contains('('))
+        .and_then(|line| line.split('(').next())
+        .and_then(|declaration| declaration.split_whitespace().last())
+        .expect("header should declare the public std function");
+
+    // The test checks that codegen uses the same generated symbol across units,
+    // not the details of the mangling scheme.
+    assert!(
+        artifacts
+            .application
+            .contains(&format!("{public_symbol}(42)"))
+    );
+    assert!(!std_c.contains("rupple_runtime.h"));
+    assert!(std_c.contains("rpl_v1_rt_print_i64"));
+    assert!(std_c.contains(public_symbol));
+    assert!(CCodegen::has_runtime_in_std(&typed));
 }
 
 #[test]

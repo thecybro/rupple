@@ -1,0 +1,9 @@
+// Hosted std output is implemented by the C runtime; this Rupple wrapper is
+// the public function users call and keeps that low-level boundary private.
+pub fn print(value: int) {
+    rpl_v1_rt_print_i64(value);
+}
+
+// This declaration's identifier is the exact external C ABI symbol. Codegen
+// emits its declaration/call in std C; the platform runtime provides its body.
+extern "C" fn rpl_v1_rt_print_i64(value: int);

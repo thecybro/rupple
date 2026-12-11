@@ -1,15 +1,11 @@
 // The current executable runs the root module's `main` function.
 
-pub mod math; // we import the math file we have defined
+mod math; // import the project-local math module
+mod std; // load the compiler-bundled standard library
 
-fn main() -> int {
-    let mut result: int = math::add(2, 3);
-    result += 4;
-
-    if result > 5 {
-        result = result - 1;
-    }
-
-    return result;
+fn main() {
+    let added = math::add(10, 20);
+    let subbed = math::sub(10, 20);
+    std::io::print(added);
 }
 

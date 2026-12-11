@@ -1,19 +1,27 @@
 //! Rupple's host-side entry points. The frontend owns loading and checking;
 //! the experimental interpreter consumes only the resulting typed crate.
 
-use std::{fs, io::Write, path::{Path, PathBuf}};
+use std::{
+    ffi::OsString,
+    fs,
+    io::Write,
+    path::{Path, PathBuf},
+};
 
-pub use rupple_c_codegen::{CodegenError, CCodegen};
+pub use rupple_c_codegen::{CArtifacts, CCodegen, CodegenError};
+use rupple_frontend::{checked_crate, DiagCtx, FrontendError};
 pub use rupple_frontend::{
     ArithmeticOp, AssignOp, ComparisonOp, Diagnostic, FunctionId, ModuleId, SourceFile, SourceId,
     SourceLocation, SourceMap, Span, Spanned, Type, TypeDiagnostic, TypeError, TypedCrate,
     TypedExpr, TypedExprKind, TypedFunction, TypedModule, TypedStmt, TypedStmtKind, UnaryFixity,
     UnaryOp, Visibility,
 };
-use rupple_frontend::{
-    DiagCtx, FrontendError, LoadedSource, SourceLoadError, SourceProvider, checked_crate,
-};
 pub use rupple_interpreter::{EvalError, Interpreter, Value};
+
+mod provider;
+mod stdlib;
+mod toolchain;
+use provider::{BundledStdProvider, FileSystemSource, InMemorySource};
 
 const INFO: &str = concat!(env!("CARGO_PKG_NAME"), " v", env!("CARGO_PKG_VERSION"));
 
@@ -23,6 +31,7 @@ pub enum Error {
     Interpreter(EvalError),
     Io(String),
     Codegen(CodegenError),
+    Toolchain(String),
 }
 
 impl From<FrontendError> for Error {
@@ -51,60 +60,27 @@ impl From<std::io::Error> for Error {
 
 pub type Result<T> = std::result::Result<T, Error>;
 
-struct FileSystemSource;
-
-impl SourceProvider for FileSystemSource {
-    fn load(
-        &mut self,
-        requested_path: &Path,
-    ) -> std::result::Result<LoadedSource, SourceLoadError> {
-        let path = std::fs::canonicalize(requested_path).map_err(|error| SourceLoadError {
-            message: error.to_string(),
-        })?;
-        let text = std::fs::read_to_string(&path).map_err(|error| SourceLoadError {
-            message: error.to_string(),
-        })?;
-        Ok(LoadedSource { path, text })
-    }
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Action {
+    None,
+    Build(PathBuf),
+    Run(PathBuf),
 }
 
-struct InMemorySource {
-    path: PathBuf,
-    text: String,
-}
-
-impl SourceProvider for InMemorySource {
-    fn load(
-        &mut self,
-        requested_path: &Path,
-    ) -> std::result::Result<LoadedSource, SourceLoadError> {
-        if requested_path != self.path {
-            return Err(SourceLoadError {
-                message: format!(
-                    "no in-memory source available at {}",
-                    requested_path.display()
-                ),
-            });
-        }
-        Ok(LoadedSource {
-            path: self.path.clone(),
-            text: self.text.clone(),
-        })
-    }
-}
-
-/// Load, check, and interpret the file supplied as the first CLI argument.
-/// The interpreter logs each binding store/update and the `main` return value.
+/// Load and check the file supplied as the first CLI argument, emit C, and link it.
+/// The executable and intermediate Rupple C files are written under `./build`.
 pub fn run() -> Result<()> {
-    let mut args = std::env::args_os();
-    let _program = args.next();
-    let Some(path) = args.next() else {
-        println!("{INFO}");
+    let action = Action::new()?;
+    if action.is_none() {
         return Ok(());
-    };
-    let path = PathBuf::from(path);
-    let mut provider = FileSystemSource;
+    }
+
+    let path = action.path().unwrap();
+
+    let filesystem = FileSystemSource;
+    let mut provider = BundledStdProvider::new(filesystem, &path);
     let mut diagnostics = DiagCtx::new();
+
     let typed_crate = match checked_crate(&path, &mut provider, &mut diagnostics) {
         Ok(typed_crate) => typed_crate,
         Err(error) => {
@@ -113,19 +89,45 @@ pub fn run() -> Result<()> {
         }
     };
     // let _result = Interpreter::new().evaluate(&typed_crate)?;
-    let _generated_c: String = CCodegen::generate(&typed_crate)?; 
+    // Codegen emits the application and Rupple std translation units. The
+    // driver links them with a target-compatible runtime archive when required.
+    let artifacts = CCodegen::generate(&typed_crate)?;
+    let build_dir = Path::new("./build");
+    fs::create_dir_all(build_dir)?;
 
-    let path = Path::new("./build/main.c");
+    let application_c = build_dir.join("main.c");
+    write_artifact(&application_c, &artifacts.application)?;
 
-    if let Some(parent) = path.parent() {
-        fs::create_dir_all(parent)?;
+    let standard_library_c = if let Some(source) = artifacts.standard_library {
+        let path = build_dir.join("rupple_std.c");
+        write_artifact(&path, &source)?;
+        Some(path)
+    } else {
+        None
+    };
+    if let Some(header) = artifacts.standard_header {
+        write_artifact(&build_dir.join("rupple_std.h"), &header)?;
     }
 
-    let mut file = std::fs::File::create(path)?;
+    let executable = build_dir.join("main");
 
-    file.write_all(_generated_c.as_bytes())?;
-    
-    Ok(())
+    if action.is_build() {
+        toolchain::link_program(
+            &executable,
+            &application_c,
+            standard_library_c.as_deref(),
+            build_dir,
+            CCodegen::has_runtime_in_std(&typed_crate),
+        )
+    } else {
+        toolchain::run_program(
+            &executable,
+            &application_c,
+            standard_library_c.as_deref(),
+            build_dir,
+            CCodegen::has_runtime_in_std(&typed_crate),
+        )
+    }
 }
 
 /// Run source already held in memory through the same frontend/interpreter path
@@ -133,10 +135,8 @@ pub fn run() -> Result<()> {
 /// inspect program results without adding a print builtin to the language.
 pub fn run_from_source(filename: &str, source: &str) -> Result<Value> {
     let path = PathBuf::from(filename);
-    let mut provider = InMemorySource {
-        path: path.clone(),
-        text: source.to_owned(),
-    };
+    let in_memory = InMemorySource::new(path.clone(), source.to_owned());
+    let mut provider = BundledStdProvider::new(in_memory, &path);
     let mut diagnostics = DiagCtx::new();
     let typed_crate = match checked_crate(&path, &mut provider, &mut diagnostics) {
         Ok(typed_crate) => typed_crate,
@@ -146,6 +146,59 @@ pub fn run_from_source(filename: &str, source: &str) -> Result<Value> {
         }
     };
     Ok(Interpreter::new().evaluate(&typed_crate)?)
+}
+
+/// Create or replace one generated file with the contents returned by codegen.
+/// The CLI owns artifact paths; the codegen crate only describes artifact contents.
+fn write_artifact(path: &Path, contents: &str) -> Result<()> {
+    let mut file = std::fs::File::create(path)?;
+    file.write_all(contents.as_bytes())?;
+    Ok(())
+}
+
+impl Action {
+    fn new() -> Result<Action> {
+        let mut args = std::env::args_os();
+        let _program = args.next();
+        let Some(arg) = args.next() else {
+            println!("{INFO}");
+            return Ok(Action::None);
+        };
+
+        if arg == OsString::from("build") {
+            return Ok(Action::Build(fs::canonicalize(PathBuf::from(
+                args.next()
+                    .ok_or_else(|| Error::Toolchain("Expected a file to build".to_string()))?,
+            ))?));
+        } else if arg == OsString::from("run") {
+            return Ok(Action::Run(fs::canonicalize(PathBuf::from(
+                args.next()
+                    .ok_or_else(|| Error::Toolchain("Expected a file to build".to_string()))?,
+            ))?));
+        }
+
+        Ok(Action::Run(fs::canonicalize(PathBuf::from(arg))?))
+    }
+
+    fn is_none(&self) -> bool {
+        matches!(*self, Action::None)
+    }
+
+    fn is_build(&self) -> bool {
+        matches!(*self, Action::Build(_))
+    }
+
+    fn is_run(&self) -> bool {
+        matches!(*self, Action::Run(_))
+    }
+
+    fn path(&self) -> Option<&PathBuf> {
+        match self {
+            Action::Build(p) => Some(&p),
+            Action::Run(p) => Some(&p),
+            _ => None,
+        }
+    }
 }
 
 fn report_diagnostics(diagnostics: &DiagCtx) {

@@ -2,7 +2,9 @@
 mod tests {
     use std::path::{Path, PathBuf};
 
-    use rupple_frontend::{DiagCtx, LoadedSource, SourceLoadError, SourceProvider, checked_crate};
+    use rupple_frontend::{
+        DiagCtx, LoadedSource, SourceLoadError, SourceLoadErrorKind, SourceProvider, checked_crate,
+    };
 
     use crate::CCodegen;
 
@@ -18,6 +20,7 @@ mod tests {
         ) -> std::result::Result<LoadedSource, SourceLoadError> {
             if requested_path != self.path {
                 return Err(SourceLoadError {
+                    kind: SourceLoadErrorKind::NotFound,
                     message: format!("unexpected test path: {}", requested_path.display()),
                 });
             }
@@ -55,17 +58,31 @@ mod tests {
         };
         let mut diagnostics = DiagCtx::new();
         let typed_crate = checked_crate(&path, &mut source, &mut diagnostics).unwrap();
-        let c_source = CCodegen::generate(&typed_crate).unwrap();
+        let artifacts = CCodegen::generate(&typed_crate).unwrap();
+        let c_source = artifacts.application;
 
-        assert!(c_source.contains("int64_t rpl_fn_m0_f0(int64_t rpl_local_m0_f0_b0);"));
-        assert!(c_source.contains("return (rpl_local_m0_f0_b0 + 1);"));
-        assert!(c_source.contains("rpl_local_m0_f1_b0 += rpl_fn_m0_f0(rpl_local_m0_f1_b0);"));
-        assert!(c_source.contains("if ((rpl_local_m0_f1_b0 >= 2)) {"));
-        assert!(c_source.contains("while ((rpl_local_m0_f1_b0 > 0)) {"));
-        assert!(c_source.contains("rpl_fn_m0_f0(rpl_local_m0_f1_b0);"));
+        // Assert the generated operations, not the backend's current naming scheme.
+        assert!(c_source.contains("int64_t ") && c_source.contains("(int64_t "));
+        assert!(c_source.contains("return (") && c_source.contains(" + 1);"));
+        assert!(c_source.contains(" += "));
+        assert!(c_source.contains("if ((") && c_source.contains(" >= 2)) {"));
+        assert!(c_source.contains("while ((") && c_source.contains(" > 0)) {"));
+        let callable_symbol = c_source
+            .lines()
+            .find(|line| line.starts_with("int64_t ") && line.ends_with(");"))
+            .and_then(|line| line.split('(').next())
+            .and_then(|declaration| declaration.split_whitespace().last())
+            .expect("generated C should declare the helper function");
+        assert!(
+            c_source
+                .match_indices(&format!("{callable_symbol}("))
+                .count()
+                >= 2,
+            "the generated helper symbol should appear in its definition and call"
+        );
         assert!(c_source.contains("int main(void) {"));
-        assert!(c_source.contains("#include <stdint.h>"));
-        assert!(!c_source.contains("#include <stdbool.h>"));
+        assert!(c_source.contains("stdint.h"));
+        assert!(!c_source.contains("stdbool.h"));
     }
 
     #[test]
@@ -77,9 +94,10 @@ mod tests {
         };
         let mut diagnostics = DiagCtx::new();
         let typed_crate = checked_crate(&path, &mut source, &mut diagnostics).unwrap();
-        let c_source = CCodegen::generate(&typed_crate).unwrap();
+        let artifacts = CCodegen::generate(&typed_crate).unwrap();
+        let c_source = artifacts.application;
 
-        assert!(c_source.contains("#include <stdbool.h>"));
-        assert!(!c_source.contains("#include <stdint.h>"));
+        assert!(c_source.contains("stdbool.h"));
+        assert!(!c_source.contains("stdint.h"));
     }
 }

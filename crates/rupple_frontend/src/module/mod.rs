@@ -1,3 +1,17 @@
+
+pub mod error;
+pub mod loader;
+
+
+#[cfg(test)]
+mod tests;
+
+#[allow(unused)]
+pub(super) use error::*;
+
+#[allow(unused)]
+pub(super) use loader::*;
+
 /// Stable index into a typed crate's module table. This is distinct from
 /// `SourceId`, which identifies the source file containing a module's syntax.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
@@ -19,3 +33,4 @@ impl ModuleId {
         self.0
     }
 }
+

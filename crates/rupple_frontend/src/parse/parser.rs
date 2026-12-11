@@ -1,8 +1,10 @@
 use super::{
-    Keyword, LexedOutput, ParsedModule, RawExpr, RawExprKind, RawFunctionParameter, RawStmt,
-    RawStmtKind, Token, TokenKind,
+    LexedOutput, ParsedModule, RawExpr, RawExprKind, RawFunctionParameter, RawStmt, RawStmtKind,
+    Token,
 };
-use crate::language::{ArithmeticOp, AssignOp, ComparisonOp, Type, UnaryFixity, UnaryOp};
+use crate::language::{
+    ArithmeticOp, AssignOp, ComparisonOp, Keyword, TokenKind, Type, UnaryFixity, UnaryOp,
+};
 use crate::module::Visibility;
 use crate::source::{SourceId, span, spanned};
 use crate::{RawItem, RawItemKind};
@@ -81,7 +83,7 @@ impl<'a> Parser<'a> {
     /// like for example in the following code, if our position is 0, it will parse the
     /// let statement and then return, it won't parse the if statement
     ///
-    /// ```no_run
+    /// ```text
     /// let x = a + b
     /// if x > 10 {
     ///     // do something
@@ -111,6 +113,9 @@ impl<'a> Parser<'a> {
                 ))
             }
             TokenKind::Keyword(Keyword::Fn) => self.parse_function_item(visibility, start),
+            TokenKind::Keyword(Keyword::Extern) => {
+                self.parse_external_function_item(visibility, start)
+            }
             _ => Err(parse_diagnostic(
                 ParseError::InvalidStatementOutsideFunction(current.lexeme.to_string()),
                 span(self.source_id, start, current.span.end),
@@ -139,7 +144,7 @@ impl<'a> Parser<'a> {
     /// Function parser
     /// A function statement is the declaration/implementation of a function; not the call to it.
     /// For example (statement)
-    /// ```no_run
+    /// ```text
     /// // public function
     /// pub fn add_one(a: int) -> int {
     ///     return a + 1
@@ -152,10 +157,57 @@ impl<'a> Parser<'a> {
     /// ```
     ///
     /// The function expression looks like this
-    /// ```no_run
+    /// ```text
     ///
     /// let x = add_one(1)
     /// ```
+    fn parse_external_function_item(
+        &mut self,
+        visibility: Visibility,
+        start: usize,
+    ) -> ParseResult<RawItem> {
+        self.expect_keyword(Keyword::Extern)?;
+        let abi = self.expect(TokenKind::StringLiteral)?;
+        if abi.lexeme != "\"C\"" {
+            return Err(parse_diagnostic(
+                ParseError::InvalidToken(format!("unsupported foreign ABI {}", abi.lexeme)),
+                abi.span,
+            ));
+        }
+        self.expect_keyword(Keyword::Fn)?;
+
+        let ident = *self.expect_identifier()?;
+        self.expect(TokenKind::LParen)?;
+        let parameters = self
+            .parse_comma_separated(|parser| {
+                let param = *parser.expect_identifier()?;
+                parser.expect(TokenKind::Colon)?;
+                let data_type = parser.expect_type()?;
+                Ok(RawFunctionParameter {
+                    name: spanned(param.lexeme.to_string(), param.span),
+                    data_type,
+                })
+            })?
+            .into_boxed_slice();
+
+        let return_type = if self.take_if(TokenKind::Arrow) {
+            self.expect_type()?
+        } else {
+            Type::Unit
+        };
+        let end = self.expect_semicolon()?.span.end;
+
+        Ok(spanned(
+            RawItemKind::ExternalCFunction {
+                name: spanned(ident.lexeme.to_string(), ident.span),
+                visibility,
+                parameters,
+                return_type,
+            },
+            span(self.source_id, start, end),
+        ))
+    }
+
     fn parse_function_item(
         &mut self,
         visibility: Visibility,
@@ -293,7 +345,7 @@ impl<'a> Parser<'a> {
 
     /// Parse the statements starting with return
     /// # Example:
-    /// ```no_run
+    /// ```text
     /// fn main() -> int {
     ///     return 1 // return statement
     /// }
@@ -326,7 +378,7 @@ impl<'a> Parser<'a> {
 
     /// Parse the expression statements
     /// # Example
-    /// ```no_run
+    /// ```text
     /// // this is treated as an expression statement because this is standalone
     /// x++;
     ///

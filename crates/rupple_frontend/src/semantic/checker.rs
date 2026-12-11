@@ -6,9 +6,9 @@ use crate::parse::{
 };
 
 use crate::{
-    ArithmeticOp, AssignOp, BindingId, ComparisonOp, FunctionId, FunctionParameter, ModuleId, Span,
-    Type, TypedCrate, TypedExpr, TypedExprKind, TypedFunction, TypedModule, TypedStmt,
-    TypedStmtKind, UnaryFixity, UnaryOp, Visibility,
+    ArithmeticOp, AssignOp, BindingId, ComparisonOp, FunctionId, FunctionImplementation,
+    FunctionParameter, ModuleId, Span, Type, TypedCrate, TypedExpr, TypedExprKind, TypedFunction,
+    TypedModule, TypedStmt, TypedStmtKind, UnaryFixity, UnaryOp, Visibility,
 };
 
 use super::environment::{TypeEnvironment, binding};
@@ -97,7 +97,10 @@ impl TypeChecker {
             // ModuleDecl occupies an item slot in the raw AST, not a function slot.
             let mut function_index = 0;
             for item in module.items.iter() {
-                if matches!(item.node, RawItemKind::Function { .. }) {
+                if matches!(
+                    item.node,
+                    RawItemKind::Function { .. } | RawItemKind::ExternalCFunction { .. }
+                ) {
                     self.register_function_signature(module.id, function_index, item)?;
                     function_index += 1;
                 }
@@ -113,15 +116,21 @@ impl TypeChecker {
         function_index: usize,
         item: &RawItem,
     ) -> Result<()> {
-        let RawItemKind::Function {
-            name,
-            visibility,
-            parameters,
-            return_type,
-            ..
-        } = &item.node
-        else {
-            return Ok(());
+        let (name, visibility, parameters, return_type) = match &item.node {
+            RawItemKind::Function {
+                name,
+                visibility,
+                parameters,
+                return_type,
+                ..
+            }
+            | RawItemKind::ExternalCFunction {
+                name,
+                visibility,
+                parameters,
+                return_type,
+            } => (name, visibility, parameters, return_type),
+            RawItemKind::ModuleDecl { .. } => return Ok(()),
         };
 
         let key = (module_id, name.node.clone());
@@ -163,7 +172,21 @@ impl TypeChecker {
                     *visibility,
                     parameters,
                     *return_type,
-                    body,
+                    Some(body),
+                    item.span,
+                )?),
+                RawItemKind::ExternalCFunction {
+                    name,
+                    visibility,
+                    parameters,
+                    return_type,
+                } => functions.push(self.check_function(
+                    module.id,
+                    name,
+                    *visibility,
+                    parameters,
+                    *return_type,
+                    None,
                     item.span,
                 )?),
                 // Child modules are represented in RawCrate/TypedCrate's module
@@ -190,7 +213,7 @@ impl TypeChecker {
         visibility: Visibility,
         parameters: &[RawFunctionParameter],
         return_type: Type,
-        body: &[RawStmt],
+        body: Option<&[RawStmt]>,
         declaration_span: Span,
     ) -> Result<TypedFunction> {
         let signature = self
@@ -225,12 +248,17 @@ impl TypeChecker {
                 });
             }
 
-            let mut typed_body = Vec::with_capacity(body.len());
-            for statement in body {
-                typed_body.push(self.check_statement(statement)?);
+            let mut typed_body = Vec::with_capacity(body.map_or(0, <[RawStmt]>::len));
+            if let Some(body) = body {
+                for statement in body {
+                    typed_body.push(self.check_statement(statement)?);
+                }
             }
 
-            if return_type != Type::Unit && !block_guarantees_return(body) {
+            if let Some(body) = body
+                && return_type != Type::Unit
+                && !block_guarantees_return(body)
+            {
                 return Err(type_diagnostic(
                     TypeError::InvalidReturnType {
                         expected: return_type,
@@ -247,7 +275,13 @@ impl TypeChecker {
                 visibility,
                 parameters: typed_parameters.into_boxed_slice(),
                 return_type,
-                body: typed_body.into_boxed_slice(),
+                implementation: if body.is_some() {
+                    FunctionImplementation::Rupple(typed_body.into_boxed_slice())
+                } else {
+                    FunctionImplementation::ExternalC {
+                        symbol: name.node.clone(),
+                    }
+                },
             })
         })();
 
