@@ -31,7 +31,7 @@ dependencies = [
 
 [[package]]
 name = "rupple_interpreter"
-version = "0.1.5"
+version = "0.1.8"
 dependencies = [
  "rupple_frontend",
 ]

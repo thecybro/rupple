@@ -1,6 +1,6 @@
 [package]
 name = "rupple_interpreter"
-version = "0.1.5"
+version = "0.1.8"
 edition = "2024"
 description = "Interpreter of the rupple language"
 readme = "README.md"

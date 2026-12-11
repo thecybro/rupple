@@ -44,5 +44,5 @@ strip = "symbols"
 [dependencies]
 # rupple_diagnostics = { path = "crates/rupple_diagnostics", version = "0.1.0" }
 rupple_frontend = { path = "crates/rupple_frontend", version = "0.2.0" }
-rupple_interpreter = { path = "crates/rupple_interpreter", version = "0.1.0" }
+rupple_interpreter = { path = "crates/rupple_interpreter", version = "0.1.8" }
 rupple_c_codegen = { path = "crates/rupple_c_codegen", version = "0.1.0" }
