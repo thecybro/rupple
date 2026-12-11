@@ -83,21 +83,21 @@ pub enum Keyword {
     Mut,
     For,
 
-    /// ```no_run
+    /// ```text
     /// while true {
     ///     // body here
     /// }
     /// ```
     While,
 
-    /// ```no_run
+    /// ```text
     /// fn add(a: int, b: int) -> int {
     ///     return a + b;
     /// }
     /// ```
     Fn,
 
-    /// ```no_run
+    /// ```text
     /// if true {
     ///     // body here
     /// }
@@ -105,7 +105,7 @@ pub enum Keyword {
     If,
     Else,
 
-    /// ```no_run
+    /// ```text
     /// fn add(a: int, b: int) -> int {
     ///     return a + b;
     /// }
@@ -117,7 +117,7 @@ pub enum Keyword {
     Type(Type),
 
     /// This is used to declare a module.
-    /// ```no_run
+    /// ```text
     ///  // this makes the items inside math callable from outside
     /// // aka declares math module
     /// mod math;
@@ -125,7 +125,7 @@ pub enum Keyword {
     Mod,
 
     /// This is used to indicate that an item can be excessed from outside
-    /// ```no_run
+    /// ```text
     /// pub my_module() {
     ///     // this module can be called from outside
     /// }

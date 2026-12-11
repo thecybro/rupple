@@ -81,7 +81,7 @@ impl<'a> Parser<'a> {
     /// like for example in the following code, if our position is 0, it will parse the
     /// let statement and then return, it won't parse the if statement
     ///
-    /// ```no_run
+    /// ```text
     /// let x = a + b
     /// if x > 10 {
     ///     // do something
@@ -139,7 +139,7 @@ impl<'a> Parser<'a> {
     /// Function parser
     /// A function statement is the declaration/implementation of a function; not the call to it.
     /// For example (statement)
-    /// ```no_run
+    /// ```text
     /// // public function
     /// pub fn add_one(a: int) -> int {
     ///     return a + 1
@@ -152,7 +152,7 @@ impl<'a> Parser<'a> {
     /// ```
     ///
     /// The function expression looks like this
-    /// ```no_run
+    /// ```text
     ///
     /// let x = add_one(1)
     /// ```
@@ -293,7 +293,7 @@ impl<'a> Parser<'a> {
 
     /// Parse the statements starting with return
     /// # Example:
-    /// ```no_run
+    /// ```text
     /// fn main() -> int {
     ///     return 1 // return statement
     /// }
@@ -326,7 +326,7 @@ impl<'a> Parser<'a> {
 
     /// Parse the expression statements
     /// # Example
-    /// ```no_run
+    /// ```text
     /// // this is treated as an expression statement because this is standalone
     /// x++;
     ///

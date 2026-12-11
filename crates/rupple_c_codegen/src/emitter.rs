@@ -110,7 +110,7 @@ impl CEmitter {
     /// which has a mangled name based on its `id`
     ///
     /// ## For example
-    /// ```no_run
+    /// ```text
     /// // This is almost exactly the main function emited by `rupple`'s
     /// // CCodegen
     /// int main(void) {
@@ -129,7 +129,7 @@ impl CEmitter {
 
     /// Emits only the function declarations
     /// ## For example
-    /// ```no_run
+    /// ```text
     /// int64_t rpl_fn_m0_f1(int rpl_local_m0_f0_b0) {
     ///     return rpl_local_m0_f0_b0 + 1;
     /// }
@@ -180,7 +180,7 @@ impl CEmitter {
 
     /// Emits both function signature/body
     /// ## For example
-    /// ```no_run
+    /// ```text
     /// int64_t rpl_fn_m0_f1(int rpl_local_m0_f0_b0, int rpl_local_m0_f0_b1) {
     ///     return rpl_local_m0_f0_b0 + rpl_local_m0_f0_b1;
     /// }
@@ -296,7 +296,7 @@ impl CEmitter {
 
     /// Emits the statement which change the control flow like `if`, `while` etc
     /// ## For example
-    /// ```no_run
+    /// ```text
     /// if ( 1 > 2 ) {
     ///     // do something
     /// }
@@ -325,7 +325,7 @@ impl CEmitter {
 
     /// Emits the return statement
     /// ## For example
-    /// ```no_run
+    /// ```text
     /// return idk + idk2;
     /// ```
     fn emit_return(&mut self, expression: &TypedExpr) -> Result<()> {

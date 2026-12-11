@@ -2,7 +2,9 @@
 mod tests {
     use std::path::{Path, PathBuf};
 
-    use rupple_frontend::{DiagCtx, LoadedSource, SourceLoadError, SourceProvider, checked_crate};
+    use rupple_frontend::{
+        DiagCtx, LoadedSource, SourceLoadError, SourceLoadErrorKind, SourceProvider, checked_crate,
+    };
 
     use crate::CCodegen;
 
@@ -18,6 +20,7 @@ mod tests {
         ) -> std::result::Result<LoadedSource, SourceLoadError> {
             if requested_path != self.path {
                 return Err(SourceLoadError {
+                    kind: SourceLoadErrorKind::NotFound,
                     message: format!("unexpected test path: {}", requested_path.display()),
                 });
             }

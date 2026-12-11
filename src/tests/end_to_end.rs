@@ -2,8 +2,8 @@ use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 
 use rupple_frontend::{
-    ArithmeticOp, DiagCtx, FrontendError, LoadedSource, SourceLoadError, SourceProvider, Type,
-    TypeError, checked_crate,
+    ArithmeticOp, DiagCtx, FrontendError, LoadedSource, SourceLoadError, SourceLoadErrorKind,
+    SourceProvider, Type, TypeError, checked_crate,
 };
 
 use crate::{Error, Interpreter, Value, run_from_source};
@@ -14,6 +14,7 @@ impl SourceProvider for TestSources {
     fn load(&mut self, requested_path: &Path) -> Result<LoadedSource, SourceLoadError> {
         let Some(text) = self.0.get(requested_path).cloned() else {
             return Err(SourceLoadError {
+                kind: SourceLoadErrorKind::NotFound,
                 message: format!("missing test source {}", requested_path.display()),
             });
         };

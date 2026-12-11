@@ -23,7 +23,6 @@ categories = ["compilers"]
 [lib]
 name = "rupple"
 path = "src/lib.rs"
-doctest = false
 
 [[bin]]
 name = "rupple"

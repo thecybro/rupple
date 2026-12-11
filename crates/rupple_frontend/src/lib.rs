@@ -3,15 +3,18 @@ use std::path::Path;
 mod error;
 mod language;
 mod module;
-mod module_loader;
 mod parse;
 mod semantic;
 mod source;
 
 pub use error::*;
 pub use language::*;
-pub use module::{ModuleId, Visibility};
-pub use module_loader::{LoadedSource, SourceLoadError, SourceProvider};
+pub use module::{
+    ModuleId, Visibility,
+    error::{ModuleLoadError},
+    loader::{SourceProvider, LoadedSource, SourceLoadError, SourceLoadErrorKind},
+};
+// pub use module_loader::{LoadedSource, SourceLoadError, SourceLoadErrorKind, SourceProvider};
 pub use parse::*;
 pub use semantic::*;
 pub use source::{
@@ -19,7 +22,7 @@ pub use source::{
     ToDiagnostic, diagnostic_at, diagnostic_optional_span,
 };
 
-use crate::module_loader::load_crate;
+use crate::module::loader::load_crate;
 use crate::semantic::TypeChecker;
 
 /// Uses your provider (which implements the [`SourceProvider`] trait),

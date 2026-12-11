@@ -1,9 +1,13 @@
 //! Rupple's host-side entry points. The frontend owns loading and checking;
 //! the experimental interpreter consumes only the resulting typed crate.
 
-use std::{fs, io::Write, path::{Path, PathBuf}};
+use std::{
+    fs,
+    io::Write,
+    path::{Path, PathBuf},
+};
 
-pub use rupple_c_codegen::{CodegenError, CCodegen};
+pub use rupple_c_codegen::{CCodegen, CodegenError};
 pub use rupple_frontend::{
     ArithmeticOp, AssignOp, ComparisonOp, Diagnostic, FunctionId, ModuleId, SourceFile, SourceId,
     SourceLocation, SourceMap, Span, Spanned, Type, TypeDiagnostic, TypeError, TypedCrate,
@@ -11,7 +15,8 @@ pub use rupple_frontend::{
     UnaryOp, Visibility,
 };
 use rupple_frontend::{
-    DiagCtx, FrontendError, LoadedSource, SourceLoadError, SourceProvider, checked_crate,
+    DiagCtx, FrontendError, LoadedSource, SourceLoadError, SourceLoadErrorKind, SourceProvider,
+    checked_crate,
 };
 pub use rupple_interpreter::{EvalError, Interpreter, Value};
 
@@ -59,9 +64,19 @@ impl SourceProvider for FileSystemSource {
         requested_path: &Path,
     ) -> std::result::Result<LoadedSource, SourceLoadError> {
         let path = std::fs::canonicalize(requested_path).map_err(|error| SourceLoadError {
+            kind: if error.kind() == std::io::ErrorKind::NotFound {
+                SourceLoadErrorKind::NotFound
+            } else {
+                SourceLoadErrorKind::Other
+            },
             message: error.to_string(),
         })?;
         let text = std::fs::read_to_string(&path).map_err(|error| SourceLoadError {
+            kind: if error.kind() == std::io::ErrorKind::NotFound {
+                SourceLoadErrorKind::NotFound
+            } else {
+                SourceLoadErrorKind::Other
+            },
             message: error.to_string(),
         })?;
         Ok(LoadedSource { path, text })
@@ -80,6 +95,7 @@ impl SourceProvider for InMemorySource {
     ) -> std::result::Result<LoadedSource, SourceLoadError> {
         if requested_path != self.path {
             return Err(SourceLoadError {
+                kind: SourceLoadErrorKind::NotFound,
                 message: format!(
                     "no in-memory source available at {}",
                     requested_path.display()
@@ -113,7 +129,7 @@ pub fn run() -> Result<()> {
         }
     };
     // let _result = Interpreter::new().evaluate(&typed_crate)?;
-    let _generated_c: String = CCodegen::generate(&typed_crate)?; 
+    let _generated_c: String = CCodegen::generate(&typed_crate)?;
 
     let path = Path::new("./build/main.c");
 
@@ -124,7 +140,7 @@ pub fn run() -> Result<()> {
     let mut file = std::fs::File::create(path)?;
 
     file.write_all(_generated_c.as_bytes())?;
-    
+
     Ok(())
 }
 
