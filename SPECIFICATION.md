@@ -1,235 +1,157 @@
-# LANGUAGE SPECIFICATION
+# Rupple language specification (current snapshot)
 
-> In this file, you would find what exists in the language aka the specification
+> Rupple is experimental. This document describes the language subset currently accepted by the frontend and supported by native C code generation. It is a snapshot, not a promise of a stable syntax or ABI. Features that the lexer may recognize but the type checker/code generator does not support are not part of this specification.
 
-> [!Note]
-> Note that the things defined here are the things we have decided to design/stabilize first
-> before adding more; so even if you see support for other features/types, note that they
-> were part of the early experimentation and could be removed later; to let the basics of the
-> language stabilize first
+## 1. Program and modules
 
-## 1. Scope
-> The core language provides:
-- variables
-- integer & boolean values
-- arithmetic
-- comparisons
-- functions
-- conditional execution
-- loops
-- return values
-- lexical scopes
-- static type checking
+A program consists of a root source file and the modules it declares. The root module must define the native entry point:
 
-## 2. Types
-`Int`,
-`Bool`,
-`Unit` (No type/meaningful value)
-
-For example:
-```
-// returns int
-fn main() -> int {
-  return 1;
-}
-
-// returns unit type
+```rpl
 fn main() {
-  
+    // statements
 }
 ```
 
-## 3. Variables
-Variable declarations we aim for:
-```
-let x: int = 10; // immutable binding
-// Or it can be written this way as well
-let x = 10; // int and immutable
+For native compilation, `main` must be in the root module, take no parameters, and return `Unit` (written by omitting `-> return_type`). Other functions may take typed parameters and return `int`, `bool`, or `Unit`.
 
-x = 20; // Invalid
+A module is declared with `mod name;`. The loader looks for either `name.rpl` beside the declaring source file or `name/mod.rpl`. Defining both is an error. A directory module may declare child modules using the same rule. Module paths use `::`, for example `math::add(1, 2)`. Functions and child modules are private unless declared `pub`; a private item cannot be referenced from outside its containing module.
 
-let mut y: int = 20; // mutable binding
-y = 30; // valid
+The hosted standard library is explicitly declared for now:
+
+```rpl
+mod std;
 ```
 
-## 4. Statements
-Let
-Assignment
-If
-While
-Return
-Function declaration
-Expression statement
+The current hosted API includes `std::io::print(value: int)`, which writes the integer followed by a newline. The compiler bundles this Rupple module and its host C runtime implementation.
 
-Examples
+## 2. Types and values
+
+The currently supported types are:
+
+- `int`: signed 64-bit integer in the current C backend.
+- `bool`: `true` or `false`.
+- `Unit`: the result of a function with no declared return type; there is no source-level `Unit` value to construct.
+
+There are no implicit conversions between types. A `let` binding with an explicit type annotation must have an initializer of that type; without an annotation, its type is inferred from the initializer.
+
+```rpl
+let count: int = 3;
+let enabled = true; // inferred as bool
 ```
-let mut x: int = 10;
-x = x + 1; // or x +=1;
 
-if x > 0 {
-  x = x - 1;
+String and floating-point literals may be recognized by parts of the frontend, but they are not currently supported by the checked native language subset.
+
+## 3. Bindings and assignment
+
+Bindings are immutable by default. Use `let mut` to declare a mutable binding:
+
+```rpl
+let fixed = 10;
+let mut count = 0;
+count = count + 1;
+count += 1;
+count -= 1;
+```
+
+Assigning to an immutable binding is a type-checking error. Assignment is a statement, not an expression. The supported compound assignments are `+=` and `-=`.
+
+`++` and `--` are also supported as prefix or postfix unary operators on a mutable integer identifier. Each changes the binding by one; they do not accept a custom increment/decrement amount.
+
+## 4. Functions
+
+Functions have typed parameters and at most one return type:
+
+```rpl
+pub fn add(left: int, right: int) -> int {
+    return left + right;
 }
 
-while x > 0 {
-  x = x - 1;
+fn log(value: int) {
+    std::io::print(value);
+}
+```
+
+A function without `-> type` returns `Unit`. Calls must resolve to a visible function, pass the declared number of arguments, and use matching argument types. Return expressions must match the function's return type. Every non-`Unit` Rupple function body must have a return guaranteed by the current checker; a return nested only inside an `if` or `while` does not guarantee that all paths return.
+
+## 5. Statements and control flow
+
+The supported statements are local `let` declarations, assignment, function calls/expression statements accepted by the parser, `if`, `while`, and `return`.
+
+Conditions for `if` and `while` must have type `bool`:
+
+```rpl
+if count > 0 {
+    count -= 1;
 }
 
-print(x)
+while count < 10 {
+    count += 1;
+}
 ```
 
-## 5. Expressions
-Integer literals
-Boolean literals
-Identifiers
-Parenthesized expressions
-Binary operators
-Unary operators
-Comparisons
-Function calls
+There is no `else` branch in the current parsed/typed AST. Although `else` is recognized as a keyword by the lexer, it is not currently supported language syntax.
 
-Examples
-```
-10
-true
-x
-(1 + 2) * 3
--x
-!enabled
-add(1, 2)
-```
+## 6. Expressions and operators
 
-## 6. Operators
+Expressions include integer and boolean literals, identifiers, parenthesized expressions, function calls, arithmetic and boolean binary operators, comparisons, and supported unary operators.
 
 ### Arithmetic
-`+` addition
-`-` subtraction
-`*` multiplication
-`/` division
 
-#### Rules
-Int + Int -> Int
-Int - Int -> Int
-Int * Int -> Int
-Int / Int -> Int
-
-For example:
-```
-1 + 2.0 // This will not work 
-```
+| Operator | Meaning | Types/result |
+| --- | --- | --- |
+| `+` | addition | `int, int -> int` |
+| `-` | subtraction | `int, int -> int` |
+| `*` | multiplication | `int, int -> int` |
+| `/` | division | `int, int -> int` |
 
 ### Comparison
-`==` equality
-`!=` inequality
-`<` less than
-`<=` less than or equal
-`>` greater than
-`>=` greater than or equal
 
-#### Rules
-Int == Int -> Bool
-Int < Int  -> Bool
-Bool == Bool -> Bool
-Bool != Bool -> Bool
+| Operator | Meaning | Supported operands/result |
+| --- | --- | --- |
+| `==` | equal | `int, int -> bool`; `bool, bool -> bool` |
+| `!=` | not equal | `int, int -> bool`; `bool, bool -> bool` |
+| `<`, `<=`, `>`, `>=` | integer ordering | `int, int -> bool` |
 
 ### Boolean operators
-`!` logical not
-`&&` logical and
-`||` logical or
 
-#### Rules
-!Bool -> Bool
-Bool && Bool -> Bool
-Bool || Bool -> Bool
+| Operator | Meaning | Types/result |
+| --- | --- | --- |
+| `!` | logical not | `bool -> bool` |
+| `&&` | logical and | `bool, bool -> bool` |
+| `||` | logical or | `bool, bool -> bool` |
 
-> `&& and ||` short circuit.
-> Meaning `false && do_something()`, here do_something() is not evaluated
-> `false || true` evaluates to `true` but `false || false` evaluates to false
+The C backend emits `&&` and `||` with C's short-circuit behavior: the right operand is evaluated only when required by the left operand.
 
-### Assignment Operators
-`=` normal assign
-`+=` add then assign
-`-=` subtract then assign
+Unary `+` and `-` operate on integers. Prefix and postfix `++`/`--` operate on mutable integer identifiers as described above.
 
-Examples
-`a += 1` is the same as `a = a + 1`
-`a -= 1` is the same as `a = a - 1`
+From lowest to highest, the current expression precedence is:
 
-But only if they were declared mutable
+1. `||`
+2. `&&`
+3. `==`, `!=`
+4. `<`, `<=`, `>`, `>=`
+5. `+`, `-`
+6. `*`, `/`
+7. prefix unary operators
+8. postfix unary operators and function calls
+9. literals, identifiers, and parenthesized expressions
 
-## 7> Operator precendence
-From lowest to highest
-- assiignment, statement
-- `||`
-- `&&`
-- `==` `!=`
-- `<` `<=` `>` `>=`
-- `+` `-`
-- `*` `/`
-- prefix unary: `!` `-` `+`
-- postfix operations, function calls
-- primary: literals, identifiers, parentheses
+Assignment is a statement and is not included in expression precedence.
 
-Example
-`1 + 2 * 3` means `1 + (2 * 3)`
-`-x * 2` means `(-x) * 2`
+Integer overflow and division-by-zero semantics are not yet specified as stable Rupple behavior; programs should not rely on a particular result for those cases.
 
-## 8. Functions
-Typed parameters
-One return type
+## 7. Static checking
 
-Examples
-- Function declarations
-```
-fn add(x: int, y: int) -> int {
-  return x + y;
-}
-```
+The frontend type-checks and resolves names before code generation. It rejects, among other errors:
 
-- Function calls
-```
-let result = add(1, 2);
-```
+- unknown or inaccessible functions/modules and unknown variables;
+- wrong function argument count or argument types;
+- incompatible operator operand types;
+- assigning to an immutable binding;
+- invalid return types or non-`Unit` functions without a guaranteed return.
 
-#### Rules
-- Functions have typed parameters
-- calls must provide the correct number of arguments
-- arguments must have compatible types
-- return expressions must match teh declared return type
-- functions without a declared return type return `Unit`
+The C backend consumes the checked representation; it does not repeat source-level name or type resolution.
 
-Example
-```
-fn log(x: int) {
-  // no return value
-}
-```
+## 8. Not in the current specification
 
-## 9. Control flow
-- `if`
-```
-if condition {
-  // statements
-}
-```
-> The condition must result in the type `bool`
-```
-if x > 10 {
-  return x;
-}
-```
-And else after the basic version works
-```
-if condition {
-  
-} else {
-
-}
-```
-
-- `while`
-```
-while condition {
-  // statements
-}
-```
-> The condition must have the type `bool`.
+The following are not currently supported as part of the checked native language: strings, floating-point values, `else`, loops with `break`/`continue`, user-defined types, traits, generics, closures, implicit std/prelude imports, and cross-target compilation. The language and generated C ABI are not stable yet.
