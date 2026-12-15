@@ -1,0 +1,2 @@
+// Platform-independent core modules are declared here.
+pub mod cmp;

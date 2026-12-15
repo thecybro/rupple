@@ -1,0 +1,15 @@
+// Return the larger of two integers without relying on platform services.
+pub fn max(left: int, right: int) -> int {
+    if left > right {
+        return left;
+    }
+    return right;
+}
+
+// Return the larger of two integers without relying on platform services.
+pub fn min(left: int, right: int) -> int {
+    if left < right {
+        return left;
+    }
+    return right;
+}

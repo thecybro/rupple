@@ -1,0 +1,14 @@
+[package]
+name = "rupplec"
+version = "0.3.0"
+edition = "2024"
+description = "Rupple compiler command-line executable"
+license = "MIT"
+repository = "https://github.com/thecybro/rupple"
+
+[[bin]]
+name = "rupple"
+path = "src/main.rs"
+
+[dependencies]
+rupple_driver = { path = "../rupple_driver", version = "0.3.0" }
