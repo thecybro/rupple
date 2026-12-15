@@ -52,7 +52,7 @@ pub(crate) fn generate_library_symbols(
     let mut symbols = HashMap::new();
     let mut unique_symbols = HashSet::new();
     let crate_prefix = format!(
-        "rpl_v1_c{}_d{}",
+        "rpl_v1_crate_{}_d{}",
         encode_segment_with_name(identity.name()),
         encode_segment(identity.disambiguator()),
     );

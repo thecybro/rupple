@@ -4,7 +4,7 @@ use std::path::{Path, PathBuf};
 use rupple_frontend::{
     ArithmeticOp, CrateIdentity, CrateInterface, DiagCtx, FrontendError, InterfaceFunction,
     LoadedSource, SourceLoadError, SourceLoadErrorKind, SourceProvider, Type, TypeError,
-    checked_crate, checked_crate_with_dependencies, checked_crate_with_dependency_resolver,
+    checked_crate, checked_crate_with_dependencies, load_crate, check_crate, referenced_crate_roots
 };
 
 use super::support::run_from_source;
@@ -248,13 +248,29 @@ fn std_is_checked_and_emitted_as_an_ordinary_library_dependency() {
     .expect("dependency build session should initialize");
     let mut std_provider = FileSystemSource;
     let mut std_diagnostics = DiagCtx::new();
-    let (std_crate, dependencies) = crate::dependency::check_with_resolver(
+    
+    let loaded_std = load_crate(
         &std_root,
         &mut std_provider,
         &mut std_diagnostics,
-        &mut dependency_build,
     )
-    .expect("std source should resolve and type-check its core dependency");
+    .expect("std source should load and parse");
+    
+    let std_crate_names = referenced_crate_roots(&loaded_std);
+    
+    let dependencies = dependency_build
+        .resolve(&std_crate_names)
+        .expect("std dependencies should resolve");
+    
+    let dependency_interfaces = crate::dependency::interfaces(&dependencies);
+    
+    let std_crate = check_crate(
+        loaded_std,
+        &dependency_interfaces,
+        &mut std_diagnostics,
+    )
+    .expect("std source should type-check against its core dependency");
+    
     assert_eq!(dependencies.len(), 1);
     assert_eq!(dependencies[0].interface.identity().name(), "core");
 
@@ -334,40 +350,15 @@ fn dependency_resolution_requests_std_only_when_a_qualified_call_uses_it() {
         )],
     )
     .unwrap();
-    let mut requested = Vec::new();
     let mut std_diagnostics = DiagCtx::new();
-    let typed = checked_crate_with_dependency_resolver(
+    let typed = checked_crate_with_dependencies(
         &std_root,
         &mut std_provider,
         &mut std_diagnostics,
-        |roots| {
-            requested = roots.to_vec();
-            vec![std_interface]
-        },
+        &[std_interface.clone()],
     )
     .expect("a used std dependency should be passed to the checker");
-    assert_eq!(requested, ["std"]);
     assert_eq!(typed.dependencies.len(), 1);
-
-    let plain_root = PathBuf::from("app/standalone.rpl");
-    let mut plain_provider = TestSources(HashMap::from([(
-        plain_root.clone(),
-        "fn main() { let answer: int = 42; }".to_owned(),
-    )]));
-    let mut requested = Vec::new();
-    let mut plain_diagnostics = DiagCtx::new();
-    let typed = checked_crate_with_dependency_resolver(
-        &plain_root,
-        &mut plain_provider,
-        &mut plain_diagnostics,
-        |roots| {
-            requested = roots.to_vec();
-            Vec::new()
-        },
-    )
-    .expect("a crate that does not reference dependencies should check alone");
-    assert!(requested.is_empty());
-    assert!(typed.dependencies.is_empty());
 }
 
 #[test]

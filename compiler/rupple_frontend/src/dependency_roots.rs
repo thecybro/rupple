@@ -14,7 +14,7 @@ use crate::parse::{RawCrate, RawExpr, RawExprKind, RawItemKind, RawStmt, RawStmt
 /// Note that roots are present only in function calls or the import/use
 /// statements (which we dont support yet), so we check for those only
 /// as there are no roots in normal expressions (like there's no root in a + b)
-pub(crate) fn referenced_crate_roots(krate: &RawCrate) -> Vec<String> {
+pub(crate) fn referenced_crate_roots_internal(krate: &RawCrate) -> Vec<String> {
     // Collect the roots (like std in std::io::print etc) here
     let mut roots = BTreeSet::new();
 

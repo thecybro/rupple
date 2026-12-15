@@ -14,9 +14,11 @@ use rupple_frontend::CrateInterface;
 
 use crate::{
     Error, Result,
+    toolchain::Sysroot,
     library::{LibraryDependency, decode_c_linkage, decode_dependencies, decode_interface},
 };
 
+#[derive(Debug, Clone)]
 pub(crate) struct DependencyResolver {
     explicit_archives: Vec<PathBuf>,
     search_directories: Vec<PathBuf>,
@@ -118,6 +120,35 @@ impl DependencyResolver {
     pub(crate) fn explicit_archives(&self) -> &[PathBuf] {
         &self.explicit_archives
     }
+}
+
+pub(crate) fn collect_archives(
+    dependencies: &[LibraryDependency],
+    explicit_archives: &[PathBuf],
+    sysroot: &Sysroot,
+) -> Vec<PathBuf> {
+    let mut archives = dependencies
+        .iter()
+        .map(|dep| dep.archive.clone())
+        .collect::<Vec<_>>();
+
+    if dependencies.is_empty() {
+        return archives;
+    }
+
+    for archive in explicit_archives {
+        if !archives.contains(archive) {
+            archives.push(archive.clone());
+        }
+    }
+
+    let runtime = sysroot.runtime_archive();
+
+    if runtime.is_file() && !archives.contains(&runtime) {
+        archives.push(runtime);
+    }
+
+    archives
 }
 
 /// Load an archive together with its language interface and backend linkage map.

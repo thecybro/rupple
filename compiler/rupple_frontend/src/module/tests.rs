@@ -38,7 +38,7 @@ fn directory_module_resolves_its_children_from_its_directory() {
     let mut provider = MemorySources(sources);
     let mut diagnostics = DiagCtx::new();
 
-    let raw_crate = load_crate(&mut provider, Path::new("app/main.rpl"), &mut diagnostics).unwrap();
+    let raw_crate = crate_loader(&mut provider, Path::new("app/main.rpl"), &mut diagnostics).unwrap();
 
     assert_eq!(raw_crate.modules.len(), 3);
     assert_eq!(raw_crate.modules[1].name.as_ref().unwrap().node, "math");
@@ -56,7 +56,7 @@ fn rejects_both_module_file_layouts_as_ambiguous() {
     let mut provider = MemorySources(sources);
     let mut diagnostics = DiagCtx::new();
 
-    let error = load_crate(&mut provider, Path::new("app/main.rpl"), &mut diagnostics).unwrap_err();
+    let error = crate_loader(&mut provider, Path::new("app/main.rpl"), &mut diagnostics).unwrap_err();
 
     assert!(matches!(
         error,

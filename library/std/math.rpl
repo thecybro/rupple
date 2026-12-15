@@ -12,5 +12,5 @@ fn compare_min_max(a: int, b: int) -> bool {
 }
 
 pub fn not_equal(a: int, b: int) -> bool {
-    return compare_min_max(a, b); 
+    return !compare_min_max(a, b); 
 }

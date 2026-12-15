@@ -93,7 +93,7 @@ struct LoaderState<'a, P> {
 /// source file in the shared diagnostic context. This remains crate-private:
 /// callers outside the frontend should eventually use its checked-crate API,
 /// not consume raw syntax trees.
-pub(crate) fn load_crate<P: SourceProvider>(
+pub(crate) fn crate_loader<P: SourceProvider>(
     provider: &mut P,
     root_path: &Path,
     diag_ctx: &mut DiagCtx,

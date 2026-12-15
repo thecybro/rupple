@@ -17,7 +17,7 @@ use super::error::{Result, TypeError, type_diagnostic};
 use super::raw_to_literal_bool;
 
 #[derive(Debug, Clone, PartialEq)]
-pub(crate) struct TypeChecker {
+pub struct TypeChecker {
     environment: TypeEnvironment,
     modules: HashMap<ModuleId, ModuleInfo>,
     functions: HashMap<(ModuleId, String), FunctionSignature>,

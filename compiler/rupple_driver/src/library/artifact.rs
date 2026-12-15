@@ -3,11 +3,9 @@ use std::path::{Path, PathBuf};
 use rupple_c_codegen::{CCodegen, CLinkageMetadata};
 use rupple_frontend::{CrateIdentity, CrateInterface, TypedCrate};
 #[cfg(test)]
-use rupple_frontend::{DiagCtx, SourceProvider, checked_crate_with_dependencies};
+use rupple_frontend::{DiagCtx, SourceProvider};
 
 use super::metadata;
-#[cfg(test)]
-use crate::cli::output::report_diagnostics;
 use crate::{Error, Result, toolchain};
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -111,13 +109,10 @@ pub(crate) fn build_library(
         .iter()
         .map(|dependency| dependency.interface.clone())
         .collect::<Vec<_>>();
-    let typed_crate =
-        checked_crate_with_dependencies(root_path, provider, diagnostics, &interfaces).map_err(
-            |error| {
-                report_diagnostics(diagnostics);
-                Error::Frontend(error)
-            },
-        )?;
+
+    let loaded = rupple_frontend::load_crate(root_path, provider, diagnostics)?;
+    let typed_crate = rupple_frontend::check_crate(loaded, &interfaces, diagnostics)?;
+    
     write_library_artifacts(
         &typed_crate,
         identity,

@@ -11,7 +11,7 @@ use crate::source::Spanned;
 /// One parsed Source file with its SourceId
 /// and the parsed items inside it
 #[derive(Debug, Clone, PartialEq)]
-pub(crate) struct ParsedModule {
+pub struct ParsedModule {
     pub(crate) source: SourceId,
     pub(crate) items: Box<[RawItem]>,
 }
@@ -20,7 +20,7 @@ pub(crate) struct ParsedModule {
 /// Modules remain separate instead of being flattened, so parent/child
 /// relationships and each file's source identity are preserved.
 #[derive(Debug, Clone, PartialEq)]
-pub(crate) struct RawCrate {
+pub struct RawCrate {
     /// ID of the entry module; indexes `modules`.
     pub(crate) root: ModuleId,
     /// Module table. A module's ID is its index in this slice.
@@ -29,7 +29,7 @@ pub(crate) struct RawCrate {
 
 /// The top-level items parsed from one source file.
 #[derive(Debug, Clone, PartialEq)]
-pub(crate) struct RawModule {
+pub struct RawModule {
     /// This module's index in `RawCrate::modules`.
     pub(crate) id: ModuleId,
     /// The module containing the declaration that loaded this one; absent for root.
@@ -53,10 +53,10 @@ pub struct RawFunctionParameter {
     pub data_type: Type,
 }
 
-pub(crate) type RawItem = Spanned<RawItemKind>;
+pub type RawItem = Spanned<RawItemKind>;
 
 #[derive(Debug, Clone, PartialEq)]
-pub(crate) enum RawItemKind {
+pub enum RawItemKind {
     ModuleDecl {
         name: RawName,
         visibility: Visibility,

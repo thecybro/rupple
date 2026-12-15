@@ -13,10 +13,9 @@
 
 use std::collections::HashMap;
 
-pub use rupple_frontend::CrateIdentity;
 use rupple_frontend::{
-    CrateInterface, DependencyFunctionId, FunctionId, FunctionTarget, InterfaceError, Type,
-    TypedCrate,
+    CrateInterface, CrateIdentity, DependencyFunctionId, FunctionId, FunctionTarget, 
+    InterfaceError, Type, TypedCrate,
 };
 
 use crate::{
@@ -84,6 +83,7 @@ pub(crate) type Result<T> = std::result::Result<T, CodegenError>;
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct CLibraryArtifacts {
     /// C implementation translation unit for all Rupple functions in the crate.
+    /// This just means the output C code
     pub implementation: String,
     /// Public C ABI declarations for all public functions, including foreign declarations.
     pub header: String,
@@ -177,7 +177,7 @@ fn generate_c_linkage(
     let functions = krate
         .modules
         .iter()
-        .filter(|module| rupple_c_codegen_publicly_reachable(krate, module.id))
+        .filter(|module| utils::is_publicly_reachable(krate, module.id).unwrap_or(false))
         .flat_map(|module| {
             let module_path = crate::utils::module_path_segments(krate, module.id)
                 .unwrap_or_default()
@@ -211,11 +211,4 @@ fn generate_c_linkage(
         identity: interface.identity().clone(),
         functions: functions.into_boxed_slice(),
     })
-}
-
-fn rupple_c_codegen_publicly_reachable(
-    krate: &TypedCrate,
-    module: rupple_frontend::ModuleId,
-) -> bool {
-    crate::utils::is_publicly_reachable(krate, module).unwrap_or(false)
 }

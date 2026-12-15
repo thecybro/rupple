@@ -6,6 +6,7 @@ mod module;
 mod parse;
 mod semantic;
 mod source;
+mod dependency_roots;
 
 pub use error::*;
 pub use language::*;
@@ -14,7 +15,6 @@ pub use module::{
     error::ModuleLoadError,
     loader::{LoadedSource, SourceLoadError, SourceLoadErrorKind, SourceProvider},
 };
-// pub use module_loader::{LoadedSource, SourceLoadError, SourceLoadErrorKind, SourceProvider};
 pub use parse::*;
 pub use semantic::*;
 pub use source::{
@@ -22,72 +22,66 @@ pub use source::{
     ToDiagnostic, diagnostic_at, diagnostic_optional_span,
 };
 
-use crate::module::loader::load_crate;
-use crate::semantic::{TypeChecker, referenced_crate_roots};
+use crate::{module::loader::crate_loader};
 
-/// Uses your provider (which implements the [`SourceProvider`] trait),
-/// and takes the path of the root module; alongside the instance of diagnostic
-/// context you pass to it
-/// And automatically loads the modules, lexes/parses them and returns a typed
-/// [`semantic::TypedCrate`]
-pub fn checked_crate(
-    root_path: &Path,
-    provider: &mut impl SourceProvider,
-    diag_ctx: &mut DiagCtx,
-) -> Result<TypedCrate> {
-    checked_crate_with_dependencies(root_path, provider, diag_ctx, &[])
+use dependency_roots::referenced_crate_roots_internal;
+
+#[derive(Debug)]
+pub struct LoadedCrate {
+    raw: RawCrate
 }
 
-/// Load, parse, and type-check a crate against already loaded dependency interfaces.
-///
-/// The dependency interfaces contain signatures and linker names, not dependency
-/// source text. The returned typed crate retains the interfaces so backends can
-/// lower resolved dependency calls without repeating name lookup.
+pub fn referenced_crate_roots(krate: &LoadedCrate) -> Vec<String> {
+    referenced_crate_roots_internal(&krate.raw)
+}
+
+pub fn load_crate(
+    root_path: &Path,
+    provider: &mut impl SourceProvider,
+    diag_ctx: &mut DiagCtx
+) -> Result<LoadedCrate> {
+    let raw = crate_loader(provider, root_path, diag_ctx)
+        .map_err(|err| {
+            diag_ctx.emit(err.to_diagnostic());
+            err
+        })?;
+
+    Ok(LoadedCrate { raw })
+}
+
+pub fn check_crate(
+    krate: LoadedCrate,
+    dependencies: &[CrateInterface],
+    diag_ctx: &mut DiagCtx
+) -> Result<TypedCrate> {
+    let checked = TypeChecker::new()
+        .check_crate_with_dependencies(krate.raw, dependencies)
+        .map_err(FrontendError::from);
+
+    if let Err(err) = &checked {
+        diag_ctx.emit(err.to_diagnostic());
+    }
+
+    checked
+}
+
+pub fn checked_crate(
+    root: &Path,
+    provider: &mut impl SourceProvider,
+    diag_ctx: &mut DiagCtx
+) -> Result<TypedCrate> {
+    let loaded = load_crate(root, provider, diag_ctx)?;
+
+    check_crate(loaded, &[], diag_ctx)
+}
+
 pub fn checked_crate_with_dependencies(
     root_path: &Path,
     provider: &mut impl SourceProvider,
     diag_ctx: &mut DiagCtx,
     dependencies: &[CrateInterface],
 ) -> Result<TypedCrate> {
-    check_loaded_crate(root_path, provider, diag_ctx, |_| dependencies.to_vec())
-}
+    let loaded = load_crate(root_path, provider, diag_ctx)?;
 
-/// Load and check a crate, resolving only dependency roots actually referenced
-/// by qualified calls in its parsed modules.
-///
-/// `resolve_dependencies` receives deterministic crate-name candidates such as
-/// `std` from `std::io::print`. It returns the interfaces available for those
-/// names; name-to-artifact discovery stays with the caller (usually the driver
-/// or package manager), not with the parser/type checker.
-pub fn checked_crate_with_dependency_resolver(
-    root_path: &Path,
-    provider: &mut impl SourceProvider,
-    diag_ctx: &mut DiagCtx,
-    resolve_dependencies: impl FnOnce(&[String]) -> Vec<CrateInterface>,
-) -> Result<TypedCrate> {
-    check_loaded_crate(root_path, provider, diag_ctx, resolve_dependencies)
-}
-
-/// Function that actually calls the crate loader to load one crate
-/// starting from its root file (main.rpl or whatever you ran the compiler with)
-/// which loads the root file first, then lexes and parses it and all its children
-fn check_loaded_crate(
-    root_path: &Path,
-    provider: &mut impl SourceProvider,
-    diag_ctx: &mut DiagCtx,
-    resolve_dependencies: impl FnOnce(&[String]) -> Vec<CrateInterface>,
-) -> Result<TypedCrate> {
-    let result = load_crate(provider, root_path, diag_ctx).and_then(|raw_crate| {
-        let roots = referenced_crate_roots(&raw_crate);
-        let dependencies = resolve_dependencies(&roots);
-        TypeChecker::new()
-            .check_crate_with_dependencies(raw_crate, &dependencies)
-            .map_err(FrontendError::from)
-    });
-
-    if let Err(error) = &result {
-        diag_ctx.emit(error.to_diagnostic());
-    }
-
-    result
+    check_crate(loaded, dependencies, diag_ctx)
 }

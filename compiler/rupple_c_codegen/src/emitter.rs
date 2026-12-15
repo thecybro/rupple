@@ -225,6 +225,9 @@ impl<'a> CEmitter<'a> {
             .function_name(FunctionTarget::Local(function.id))?
             .to_owned();
 
+        // If the user had used extern C, that means they are going to
+        // supply C function(s) externally, so we mark C in our generated 
+        // C as well, to indicate
         if matches!(
             function.implementation,
             FunctionImplementation::ExternalC { .. }
