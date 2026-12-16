@@ -1,2 +1,0 @@
-// Public hosted standard-library modules are declared under this root.
-pub mod io;

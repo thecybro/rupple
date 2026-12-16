@@ -1,0 +1,4 @@
+format=rupple-source-crate-v1
+name=core
+id=rupple-core-v1
+root=mod.rpl

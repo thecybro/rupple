@@ -3,13 +3,8 @@
 version = 4
 
 [[package]]
-name = "rupple"
-version = "0.3.0"
-dependencies = [
- "rupple_c_codegen",
- "rupple_frontend",
- "rupple_interpreter",
-]
+name = "rupple_bootstrap"
+version = "0.1.0"
 
 [[package]]
 name = "rupple_c_codegen"
@@ -23,6 +18,15 @@ name = "rupple_diagnostics"
 version = "0.1.0"
 
 [[package]]
+name = "rupple_driver"
+version = "0.3.0"
+dependencies = [
+ "rupple_c_codegen",
+ "rupple_frontend",
+ "rupple_interpreter",
+]
+
+[[package]]
 name = "rupple_frontend"
 version = "0.2.5"
 dependencies = [
@@ -34,4 +38,11 @@ name = "rupple_interpreter"
 version = "0.1.8"
 dependencies = [
  "rupple_frontend",
+]
+
+[[package]]
+name = "rupplec"
+version = "0.3.0"
+dependencies = [
+ "rupple_driver",
 ]

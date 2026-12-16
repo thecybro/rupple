@@ -1,0 +1,16 @@
+// Keep numeric comparison logic in core; this public std function is ordinary Rupple.
+pub fn max(a: int, b: int) -> int {
+    return core::cmp::max(a, b);
+}
+
+pub fn min(a: int, b: int) -> int {
+    return core::cmp::min(a, b);
+}
+
+fn compare_min_max(a: int, b: int) -> bool {
+    return max(a, b) == min(a, b);
+}
+
+pub fn not_equal(a: int, b: int) -> bool {
+    return !compare_min_max(a, b); 
+}

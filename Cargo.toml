@@ -1,33 +1,16 @@
 [workspace]
 resolver = "3"
 members = [
-    "crates/rupple_diagnostics",
-    "crates/rupple_frontend",
-    "crates/rupple_interpreter",
-    "crates/rupple_c_codegen",
+    "compiler/rupple_diagnostics",
+    "compiler/rupple_frontend",
+    "compiler/rupple_interpreter",
+    "compiler/rupple_c_codegen",
+    "compiler/rupple_driver",
+    "compiler/rupplec",
+
+    "tools/bootstrap",
 ]
-
-
-[package]
-name = "rupple"
-version = "0.3.0"
-edition = "2024"
-description = "A minimal language with rust-like syntax that compiles down to native C"
-readme = "README.md"
-license = "MIT"
-repository = "https://github.com/thecybro/rupple"
-keywords = ["language", "parser", "lexer", "compiler", "rupple"]
-categories = ["compilers"]
-
-
-[lib]
-name = "rupple"
-path = "src/lib.rs"
-
-[[bin]]
-name = "rupple"
-path = "src/main.rs"
-
+default-members = ["compiler/rupplec"]
 [profile.dev]
 opt-level = 0
 
@@ -40,9 +23,3 @@ opt-level = 3
 lto = "thin"
 codegen-units = 1
 strip = "symbols"
-
-[dependencies]
-# rupple_diagnostics = { path = "crates/rupple_diagnostics", version = "0.1.0" }
-rupple_frontend = { path = "crates/rupple_frontend", version = "0.2.0" }
-rupple_interpreter = { path = "crates/rupple_interpreter", version = "0.1.8" }
-rupple_c_codegen = { path = "crates/rupple_c_codegen", version = "0.1.0" }

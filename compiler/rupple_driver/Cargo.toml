@@ -1,0 +1,12 @@
+[package]
+name = "rupple_driver"
+version = "0.3.0"
+edition = "2024"
+description = "Rupple compiler driver and library APIs"
+license = "MIT"
+repository = "https://github.com/thecybro/rupple"
+
+[dependencies]
+rupple_frontend = { path = "../rupple_frontend", version = "0.2.5" }
+rupple_interpreter = { path = "../rupple_interpreter", version = "0.1.8" }
+rupple_c_codegen = { path = "../rupple_c_codegen", version = "0.1.0" }

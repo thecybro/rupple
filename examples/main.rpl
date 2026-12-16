@@ -1,11 +1,19 @@
 // The current executable runs the root module's `main` function.
 
 mod math; // import the project-local math module
-mod std; // load the compiler-bundled standard library
 
 fn main() {
     let added = math::add(10, 20);
-    let subbed = math::sub(10, 20);
+    let subbed = math::sub(20, 20);
     std::io::print(added);
+    std::io::print(subbed);
+
+    // let max = std::math::max(10, 20);
+    // std::io::print(max);
+    
+    // Nesting of functions is also allowed
+    std::io::print(
+        std::math::max(10, 20)
+    );
 }
 
