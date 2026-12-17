@@ -18,13 +18,13 @@ pub(crate) struct Sysroot {
     // which is at local/lib/<target>
     // on my machine, it's local/bin/x86_64-unknown-linux-gnu
     // you might have something different
-    // 
+    //
     // We use target directory to find the runtime libraries we
     // need to run on this machine, and since runtime code depends
     // on OS, we have one type of target for each machine
     // And maybe target can be different with our different compiler
     // versions as well.
-    // 
+    //
     // Inside target, we store a .meta file so our driver/package manager
     // or whatever reading can know the exact compiler version, toolchain version,
     // and the target machine (and whatever else we put in there)
@@ -40,12 +40,12 @@ impl Sysroot {
     ///    (which the user might have set (we don't)), use it if we found it.
     /// 3. If user didn't give + there's no RUPPLE_SYSROOT however;
     ///    we need to get to local in .rupple/toolchains/local;
-    /// 
+    ///
     ///    so, check for the executable (rupple)'s full path,
     ///    which should be in local/bin/rupple
-    /// 
+    ///
     ///    if that succeded, we go one step up (at local/bin)
-    /// 
+    ///
     ///     if that succeded, we go one more step up (at local)
     ///     which is our sysroot for the rupple and its libraries
     ///     etc
@@ -95,7 +95,7 @@ impl Sysroot {
         let metadata_path = self
             .target_library_directory()
             .join("rupple-toolchain.meta");
-        
+
         let metadata = fs::read_to_string(&metadata_path).map_err(|error| {
             Error::Toolchain(format!(
                 "cannot read sysroot compatibility metadata at {}: {error}",

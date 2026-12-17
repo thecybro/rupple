@@ -9,7 +9,7 @@ fn target_directory(workspace: &Path) -> PathBuf {
     let target = env::var_os("CARGO_TARGET_DIR")
         .map(PathBuf::from)
         .unwrap_or_else(|| workspace.join("target"));
-    
+
     if target.is_absolute() {
         target
     } else {

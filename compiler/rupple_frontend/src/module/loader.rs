@@ -231,7 +231,7 @@ impl<P: SourceProvider> LoaderState<'_, P> {
             } = &item.node
             {
                 // Even though we get module id from it,
-                // we dont use it 
+                // we dont use it
                 self.load_declared_module(
                     &module_directory,
                     child_name.clone(),
@@ -268,7 +268,7 @@ impl<P: SourceProvider> LoaderState<'_, P> {
     /// This is the method responsible for resolving the path(s) of the
     /// declared module(s) and mod.rpl file if present.
     /// This method is called when we encounter a declare module (like mod math)
-    /// 
+    ///
     fn load_declared_module(
         &mut self,
         parent_directory: &Path,

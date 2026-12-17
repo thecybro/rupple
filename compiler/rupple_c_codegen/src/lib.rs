@@ -14,7 +14,7 @@
 use std::collections::HashMap;
 
 use rupple_frontend::{
-    CrateInterface, CrateIdentity, DependencyFunctionId, FunctionId, FunctionTarget, 
+    CrateIdentity, CrateInterface, DependencyFunctionId, FunctionId, FunctionTarget,
     InterfaceError, Type, TypedCrate,
 };
 

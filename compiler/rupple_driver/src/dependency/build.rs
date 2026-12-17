@@ -1,22 +1,16 @@
 use std::{
     collections::{HashMap, HashSet},
-    path::PathBuf,
+    path::{Path, PathBuf},
     time::{SystemTime, UNIX_EPOCH},
 };
 
-use rupple_frontend::{
-    CrateIdentity, DiagCtx
-};
+use rupple_frontend::{CrateIdentity, DiagCtx, TypedCrate};
 
 use crate::{
-    Error, Result, 
-    cli::output::report_diagnostics, 
-    dependency::{
-        self, DependencyResolver, SourceCrateResolver
-    }, 
-    library::{
-        LibraryDependency, write_library_artifacts
-    }, 
+    Error, Result,
+    cli::output::report_diagnostics,
+    dependency::{self, DependencyResolver, SourceCrateResolver},
+    library::{LibraryDependency, write_library_artifacts},
     source::FileSystemSource,
 };
 
@@ -76,7 +70,7 @@ impl DependencyBuild {
         let mut next = 0;
         while next < resolved.len() {
             let required = resolved[next].required_crates.to_vec();
-            
+
             for identity in required {
                 if let Some(existing) = resolved
                     .iter()
@@ -99,7 +93,7 @@ impl DependencyBuild {
     fn resolve_exact(&mut self, identity: &CrateIdentity) -> Result<Vec<LibraryDependency>> {
         let name = identity.name();
         let archived = self.archives.resolve(&[name.to_owned()])?;
-        
+
         if let Some(dependency) = archived.first() {
             if dependency.interface.identity() != identity {
                 return Err(dependency_identity_mismatch(identity, dependency));
@@ -150,33 +144,8 @@ impl DependencyBuild {
                 "source crate `{crate_name}` disappeared during resolution"
             ))
         })?;
-        let mut provider = FileSystemSource;
-        let mut diagnostics = DiagCtx::new();
 
-        let loaded_crate = rupple_frontend::load_crate(
-            &source_crate.root,
-            &mut provider,
-            &mut diagnostics
-        )
-        .map_err(|err| {
-            report_diagnostics(&diagnostics);
-            Error::Frontend(err)
-        })?;
-
-        let crate_names = rupple_frontend::referenced_crate_roots(&loaded_crate);
-
-        let dependencies = self.resolve(&crate_names)?;
-        let dependency_interfaces = dependency::interfaces(&dependencies);
-
-        let typed_crate = rupple_frontend::check_crate(
-            loaded_crate,
-            &dependency_interfaces,
-            &mut diagnostics
-        )
-        .map_err(|err| {
-            report_diagnostics(&diagnostics);
-            Error::Frontend(err)
-        })?;
+        let (typed_crate, dependencies) = self.compile_source(&source_crate.root)?;
 
         let artifact_directory = match &mut self.temporary_artifacts {
             Some(temporary_artifacts) => temporary_artifacts.path.clone(),
@@ -187,7 +156,7 @@ impl DependencyBuild {
                 path
             }
         };
-        
+
         let archive = artifact_directory.join(format!("librupple_{crate_name}.a"));
         let built = write_library_artifacts(
             &typed_crate,
@@ -196,19 +165,46 @@ impl DependencyBuild {
             &archive,
             &self.include_directory,
         )?;
-        
+
         let source_dependency = LibraryDependency {
             interface: built.interface,
             c_linkage: built.c_linkage,
             archive: built.archive,
             required_crates: built.required_crates,
         };
-        
+
         let mut closure = vec![source_dependency];
         for dependency in dependencies {
             push_dependency(&mut closure, dependency)?;
         }
         Ok(closure)
+    }
+
+    pub(crate) fn compile_source(
+        &mut self,
+        root_path: &Path,
+    ) -> Result<(TypedCrate, Vec<LibraryDependency>)> {
+        let mut provider = FileSystemSource;
+        let mut diagnostics = DiagCtx::new();
+
+        let loaded_crate = rupple_frontend::load_crate(root_path, &mut provider, &mut diagnostics)
+            .map_err(|err| {
+                report_diagnostics(&diagnostics);
+                Error::Frontend(err)
+            })?;
+
+        let crate_names = rupple_frontend::referenced_crate_roots(&loaded_crate);
+        let resolved_dependencies = self.resolve(&crate_names)?;
+        let crate_interfaces = dependency::interfaces(&resolved_dependencies);
+
+        let typed_crate =
+            rupple_frontend::check_crate(loaded_crate, &crate_interfaces, &mut diagnostics)
+                .map_err(|err| {
+                    report_diagnostics(&diagnostics);
+                    Error::Frontend(err)
+                })?;
+
+        Ok((typed_crate, resolved_dependencies))
     }
 }
 

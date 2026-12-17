@@ -28,7 +28,6 @@ pub(crate) struct BuiltLibrary {
     pub(crate) required_crates: Box<[CrateIdentity]>,
 }
 
-
 pub(crate) fn write_library_artifacts(
     typed_crate: &TypedCrate,
     identity: &CrateIdentity,
@@ -51,7 +50,7 @@ pub(crate) fn write_library_artifacts(
     let c_linkage_metadata = output_archive.with_extension("clink");
     let dependency_metadata = output_archive.with_extension("rdeps");
     let c_header = output_archive.with_extension("h");
-    
+
     std::fs::write(
         &interface_metadata,
         metadata::encode_interface(&generated.interface).map_err(|error| {
@@ -65,7 +64,7 @@ pub(crate) fn write_library_artifacts(
         })?,
     )?;
     std::fs::write(&c_header, generated.header)?;
-    
+
     let mut required_crates = Vec::new();
     for dependency in dependencies {
         let identity = dependency.interface.identity().clone();
@@ -94,7 +93,6 @@ pub(crate) fn write_library_artifacts(
     })
 }
 
-
 #[cfg(test)]
 pub(crate) fn build_library(
     root_path: &Path,
@@ -112,7 +110,7 @@ pub(crate) fn build_library(
 
     let loaded = rupple_frontend::load_crate(root_path, provider, diagnostics)?;
     let typed_crate = rupple_frontend::check_crate(loaded, &interfaces, diagnostics)?;
-    
+
     write_library_artifacts(
         &typed_crate,
         identity,

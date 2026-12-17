@@ -164,10 +164,10 @@ pub fn decode_c_linkage(bytes: &[u8]) -> Result<CLinkageMetadata, MetadataError>
     }
     let identity = CrateIdentity::new(reader.read_string()?, reader.read_string()?)
         .map_err(MetadataError::InvalidInterface)?;
-    
+
     let function_count = reader.read_count(12)?;
     let mut functions = Vec::with_capacity(function_count);
-    
+
     for _ in 0..function_count {
         let path_count = reader.read_count(8)?;
         if path_count == 0 {

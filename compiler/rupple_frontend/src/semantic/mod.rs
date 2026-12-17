@@ -6,8 +6,8 @@ mod interface;
 
 pub use ast::*;
 pub(crate) use checker::TypeChecker;
-pub use interface::*;
 pub use error::*;
+pub use interface::*;
 
 use crate::BooleanVal;
 

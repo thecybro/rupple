@@ -108,7 +108,7 @@ fn read_manifest(crate_directory: &Path, manifest_path: &Path) -> Result<SourceC
     let name = name.ok_or_else(|| invalid_manifest(manifest_path, "missing name"))?;
     let disambiguator =
         disambiguator.ok_or_else(|| invalid_manifest(manifest_path, "missing id"))?;
-    
+
     let root = root.ok_or_else(|| invalid_manifest(manifest_path, "missing root"))?;
     let identity = CrateIdentity::new(name, disambiguator).map_err(|error| {
         invalid_manifest(manifest_path, &format!("invalid identity: {error:?}"))

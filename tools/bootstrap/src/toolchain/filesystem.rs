@@ -14,16 +14,16 @@ pub(crate) fn replace_with_staged_directory(
     let parent = destination
         .parent()
         .ok_or_else(|| format!("installation path has no parent: {}", destination.display()))?;
-    
+
     fs::create_dir_all(parent).map_err(display_io)?;
-    
+
     let nonce = SystemTime::now()
         .duration_since(UNIX_EPOCH)
         .map_err(|error| format!("system clock is before Unix epoch: {error}"))?
         .as_nanos();
-    
+
     let staging = parent.join(format!(".rupple-stage-{}-{nonce}", std::process::id()));
-    
+
     fs::create_dir(&staging).map_err(display_io)?;
 
     if let Err(error) = build(&staging) {
@@ -100,15 +100,15 @@ pub(crate) fn copy_tree(source: &Path, destination: &Path) -> Result<(), String>
     if destination.exists() {
         fs::remove_dir_all(destination).map_err(display_io)?;
     }
-    
+
     fs::create_dir_all(destination).map_err(display_io)?;
-    
+
     for entry in fs::read_dir(source).map_err(display_io)? {
         let entry = entry.map_err(display_io)?;
         let source_path = entry.path();
         let destination_path = destination.join(entry.file_name());
         let kind = entry.file_type().map_err(display_io)?;
-        
+
         if kind.is_dir() {
             copy_tree(&source_path, &destination_path)?;
         } else if kind.is_file() {
@@ -143,11 +143,11 @@ mod tests {
                 .unwrap()
                 .as_nanos()
         ));
-        
+
         fs::create_dir_all(&parent).unwrap();
-        
+
         let destination = parent.join("toolchain");
-        
+
         fs::create_dir(&destination).unwrap();
         fs::write(destination.join("version"), "old").unwrap();
 
@@ -155,7 +155,7 @@ mod tests {
             fs::write(staging.join("version"), "partial").map_err(display_io)?;
             Err("test build failure".to_owned())
         });
-        
+
         assert_eq!(failed, Err("test build failure".to_owned()));
         assert_eq!(
             fs::read_to_string(destination.join("version")).unwrap(),
@@ -172,7 +172,7 @@ mod tests {
             "new"
         );
         assert_eq!(fs::read_dir(&parent).unwrap().count(), 1);
-        
+
         fs::remove_dir_all(parent).unwrap();
     }
 }

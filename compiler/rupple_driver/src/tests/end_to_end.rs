@@ -4,7 +4,8 @@ use std::path::{Path, PathBuf};
 use rupple_frontend::{
     ArithmeticOp, CrateIdentity, CrateInterface, DiagCtx, FrontendError, InterfaceFunction,
     LoadedSource, SourceLoadError, SourceLoadErrorKind, SourceProvider, Type, TypeError,
-    checked_crate, checked_crate_with_dependencies, load_crate, check_crate, referenced_crate_roots
+    check_crate, checked_crate, checked_crate_with_dependencies, load_crate,
+    referenced_crate_roots,
 };
 
 use super::support::run_from_source;
@@ -248,29 +249,21 @@ fn std_is_checked_and_emitted_as_an_ordinary_library_dependency() {
     .expect("dependency build session should initialize");
     let mut std_provider = FileSystemSource;
     let mut std_diagnostics = DiagCtx::new();
-    
-    let loaded_std = load_crate(
-        &std_root,
-        &mut std_provider,
-        &mut std_diagnostics,
-    )
-    .expect("std source should load and parse");
-    
+
+    let loaded_std = load_crate(&std_root, &mut std_provider, &mut std_diagnostics)
+        .expect("std source should load and parse");
+
     let std_crate_names = referenced_crate_roots(&loaded_std);
-    
+
     let dependencies = dependency_build
         .resolve(&std_crate_names)
         .expect("std dependencies should resolve");
-    
+
     let dependency_interfaces = crate::dependency::interfaces(&dependencies);
-    
-    let std_crate = check_crate(
-        loaded_std,
-        &dependency_interfaces,
-        &mut std_diagnostics,
-    )
-    .expect("std source should type-check against its core dependency");
-    
+
+    let std_crate = check_crate(loaded_std, &dependency_interfaces, &mut std_diagnostics)
+        .expect("std source should type-check against its core dependency");
+
     assert_eq!(dependencies.len(), 1);
     assert_eq!(dependencies[0].interface.identity().name(), "core");
 

@@ -4,34 +4,30 @@ use rupple_c_codegen::CCodegen;
 use rupple_frontend::CrateIdentity;
 
 use crate::{
-    Error, Result, 
+    Error, Result,
     cli::{
-        Cli,
-        Compilation,
-        output::{
-            default_output_path, write_artifact
-        }
-    }, 
-    library::{
-        BuiltLibrary, write_library_artifacts
-    },  toolchain::{self, Sysroot},
+        Cli, Compilation,
+        output::{default_output_path, write_artifact},
+    },
+    library::{BuiltLibrary, write_library_artifacts},
+    toolchain::{self, Sysroot},
 };
 
 /// Run the Cli driver and take action based on user input
-/// 
+///
 /// Validation is already handled by compilation handler, so we
 /// dont remove those here
 pub(crate) fn run_cli() -> Result<()> {
     let action = Cli::new()?;
-    
+
     match action {
-        Cli::BuildLibrary { 
-            source, 
-            output, 
-            crate_name, 
+        Cli::BuildLibrary {
+            source,
+            output,
+            crate_name,
             crate_id,
             dependencies,
-            sysroot
+            sysroot,
         } => {
             build_library_from_cli(
                 &source,
@@ -39,7 +35,7 @@ pub(crate) fn run_cli() -> Result<()> {
                 &crate_name,
                 &crate_id,
                 &dependencies,
-                sysroot
+                sysroot,
             )?;
 
             return Ok(());
@@ -47,32 +43,32 @@ pub(crate) fn run_cli() -> Result<()> {
 
         Cli::None => {
             return Ok(());
-        }        
+        }
 
         _ => {}
     };
 
     let parts = action.parts();
 
-    let source = parts.source
+    let source = parts
+        .source
         .ok_or_else(|| Error::Toolchain("source is required".to_string()))?;
 
-    let output = parts.output
+    let output = parts
+        .output
         .map(Path::to_path_buf)
         .unwrap_or_else(|| default_output_path(source, parts.emit_c));
 
     if output == source {
         return Err(Error::Toolchain(
-            "output path must not override the input source file".to_string()
-        ))
+            "output path must not override the input source file".to_string(),
+        ));
     }
 
-    let sysroot = Sysroot::resolve(
-        parts.sysroot.map(Path::to_path_buf)
-    )?;
+    let sysroot = Sysroot::resolve(parts.sysroot.map(Path::to_path_buf))?;
 
     let explicit_archives = parts.dependencies;
-    
+
     let compilation = Compilation::new(source, &sysroot, explicit_archives)?;
 
     let linkage = compilation
@@ -81,10 +77,7 @@ pub(crate) fn run_cli() -> Result<()> {
         .map(|dep| dep.c_linkage.clone())
         .collect::<Vec<_>>();
 
-    let c_source = CCodegen::generate_application_with_dependencies(
-        &compilation.krate,
-        &linkage
-    )?;
+    let c_source = CCodegen::generate_application_with_dependencies(&compilation.krate, &linkage)?;
 
     if parts.emit_c {
         return write_artifact(&output, &c_source);
@@ -96,7 +89,7 @@ pub(crate) fn run_cli() -> Result<()> {
         toolchain::run_program(&output, &c_source, &archives, &sysroot)
     } else {
         toolchain::link_program(&output, &c_source, &archives, &sysroot)
-    }    
+    }
 }
 
 /// User has passed argument to build library (from cli)?
@@ -109,18 +102,14 @@ fn build_library_from_cli(
     crate_name: &str,
     crate_id: &str,
     dependency_archives: &[PathBuf],
-    req_sysroot: Option<PathBuf>
+    req_sysroot: Option<PathBuf>,
 ) -> Result<BuiltLibrary> {
     let sysroot = Sysroot::resolve(req_sysroot)?;
 
     let identity = CrateIdentity::new(crate_name, crate_id)
-        .map_err(|err|{
-            Error::Toolchain(format!(
-                "invalid crate identity!: {err:?}"
-            ))
-        })?;
+        .map_err(|err| Error::Toolchain(format!("invalid crate identity!: {err:?}")))?;
 
-    let compilation = Compilation::new(source,&sysroot,dependency_archives)?;
+    let compilation = Compilation::new(source, &sysroot, dependency_archives)?;
 
     let dependencies = &compilation.dependencies;
 
@@ -129,8 +118,6 @@ fn build_library_from_cli(
         &identity,
         dependencies,
         output,
-        &sysroot.include_directory()
+        &sysroot.include_directory(),
     )
-    
 }
-

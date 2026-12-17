@@ -18,7 +18,7 @@ pub(crate) fn install_local_toolchain() -> Result<(), String> {
     let workspace = workspace_root();
     let (compiler_version, host_target) = compiler_metadata(&workspace)?;
     let toolchain = default_development_toolchain(&workspace);
-    
+
     replace_with_staged_directory(&toolchain, |staging| {
         install_compiler(&workspace, staging)?;
         install_components(
@@ -47,14 +47,14 @@ pub(crate) fn install_local_toolchain() -> Result<(), String> {
 pub(crate) fn install_global_toolchain() -> Result<(), String> {
     let workspace = workspace_root();
     let (compiler_version, host_target) = compiler_metadata(&workspace)?;
-    
+
     let install_root = env::var_os("RUPPLE_INSTALL_ROOT")
         .map(PathBuf::from)
         .or_else(default_global_install_root)
         .ok_or_else(|| {
             "cannot determine the global installation root; set RUPPLE_INSTALL_ROOT".to_owned()
         })?;
-    
+
     let bin_directory = env::var_os("RUPPLE_BIN_DIR")
         .map(PathBuf::from)
         .or_else(default_global_bin_directory)
@@ -63,12 +63,12 @@ pub(crate) fn install_global_toolchain() -> Result<(), String> {
         })?;
     fs::create_dir_all(&install_root).map_err(display_io)?;
     fs::create_dir_all(&bin_directory).map_err(display_io)?;
-    
+
     let install_root = absolute_path(&install_root)?;
     let bin_directory = absolute_path(&bin_directory)?;
-    
+
     let toolchain = global_toolchain_path(&install_root, &compiler_version, &host_target);
-    
+
     replace_with_staged_directory(&toolchain, |staging| {
         install_compiler(&workspace, staging)?;
         install_components(
@@ -108,11 +108,11 @@ pub(crate) fn validate_installed_toolchain(
         .join("rupple")
         .join(target)
         .join("rupple-toolchain.meta");
-    
+
     let metadata = fs::read_to_string(&metadata_path).map_err(|error| {
         format!("cannot update standard-library components: no readable toolchain metadata at {}: {error}", metadata_path.display())
     })?;
-    
+
     let expected = format!("format=rupple-toolchain-v1\ncompiler={version}\ntarget={target}\n");
     if !metadata.starts_with(&expected) {
         return Err(format!(
@@ -143,7 +143,7 @@ pub(crate) fn install_components(
     let core_source = absolute_path(&workspace.join("library/core"))?;
     let std_source = absolute_path(std_source)?;
     let runtime_source = absolute_path(&workspace.join("library/runtime/c"))?;
-    
+
     build_std_component(
         &core_source,
         &std_source,
@@ -156,7 +156,7 @@ pub(crate) fn install_components(
 
 fn install_compiler(workspace: &Path, toolchain: &Path) -> Result<(), String> {
     let cargo = env::var_os("CARGO").unwrap_or_else(|| "cargo".into());
-    
+
     let status = Command::new(cargo)
         .current_dir(workspace)
         .args(["install", "--quiet", "--path", "compiler/rupplec", "--root"])
@@ -164,7 +164,7 @@ fn install_compiler(workspace: &Path, toolchain: &Path) -> Result<(), String> {
         .args(["--locked", "--force"])
         .status()
         .map_err(|error| format!("could not start Cargo: {error}"))?;
-    
+
     if !status.success() {
         return Err(format!("Cargo failed to install rupple (status {status})"));
     }
@@ -179,7 +179,7 @@ pub(crate) fn run_compiler(
     arguments: impl IntoIterator<Item = OsString>,
 ) -> Result<(), String> {
     let cargo = env::var_os("CARGO").unwrap_or_else(|| "cargo".into());
-    
+
     let status = Command::new(cargo)
         .current_dir(workspace)
         .args(["run", "--quiet", "--manifest-path"])
@@ -188,7 +188,7 @@ pub(crate) fn run_compiler(
         .args(arguments)
         .status()
         .map_err(|error| format!("could not start Cargo to run rupple: {error}"))?;
-    
+
     if status.success() {
         Ok(())
     } else {
@@ -200,7 +200,7 @@ pub(crate) fn run_compiler(
 /// version/target constants in this repository tool.
 pub(crate) fn compiler_metadata(workspace: &Path) -> Result<(String, String), String> {
     let cargo = env::var_os("CARGO").unwrap_or_else(|| "cargo".into());
-    
+
     let output = Command::new(cargo)
         .current_dir(workspace)
         .args(["run", "--quiet", "--manifest-path"])
@@ -208,7 +208,7 @@ pub(crate) fn compiler_metadata(workspace: &Path) -> Result<(String, String), St
         .args(["-p", "rupplec", "--", "--version", "--verbose"])
         .output()
         .map_err(|error| format!("could not start Cargo to query rupple: {error}"))?;
-    
+
     if !output.status.success() {
         return Err(format!(
             "could not query compiler metadata: {}",
@@ -218,17 +218,17 @@ pub(crate) fn compiler_metadata(workspace: &Path) -> Result<(String, String), St
 
     let stdout = String::from_utf8(output.stdout)
         .map_err(|error| format!("rupple returned non-UTF-8 version information: {error}"))?;
-    
+
     let version = stdout
         .lines()
         .find_map(|line| line.strip_prefix("rupple "))
         .ok_or_else(|| "rupple did not report its version".to_owned())?;
-    
+
     let host = stdout
         .lines()
         .find_map(|line| line.strip_prefix("host: "))
         .ok_or_else(|| "rupple did not report its host target".to_owned())?;
-    
+
     Ok((version.to_owned(), host.to_owned()))
 }
 

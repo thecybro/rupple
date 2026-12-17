@@ -1,12 +1,12 @@
 use std::path::Path;
 
+mod dependency_roots;
 mod error;
 mod language;
 mod module;
 mod parse;
 mod semantic;
 mod source;
-mod dependency_roots;
 
 pub use error::*;
 pub use language::*;
@@ -22,13 +22,13 @@ pub use source::{
     ToDiagnostic, diagnostic_at, diagnostic_optional_span,
 };
 
-use crate::{module::loader::crate_loader};
+use crate::module::loader::crate_loader;
 
 use dependency_roots::referenced_crate_roots_internal;
 
 #[derive(Debug)]
 pub struct LoadedCrate {
-    raw: RawCrate
+    raw: RawCrate,
 }
 
 pub fn referenced_crate_roots(krate: &LoadedCrate) -> Vec<String> {
@@ -38,13 +38,12 @@ pub fn referenced_crate_roots(krate: &LoadedCrate) -> Vec<String> {
 pub fn load_crate(
     root_path: &Path,
     provider: &mut impl SourceProvider,
-    diag_ctx: &mut DiagCtx
+    diag_ctx: &mut DiagCtx,
 ) -> Result<LoadedCrate> {
-    let raw = crate_loader(provider, root_path, diag_ctx)
-        .map_err(|err| {
-            diag_ctx.emit(err.to_diagnostic());
-            err
-        })?;
+    let raw = crate_loader(provider, root_path, diag_ctx).map_err(|err| {
+        diag_ctx.emit(err.to_diagnostic());
+        err
+    })?;
 
     Ok(LoadedCrate { raw })
 }
@@ -52,7 +51,7 @@ pub fn load_crate(
 pub fn check_crate(
     krate: LoadedCrate,
     dependencies: &[CrateInterface],
-    diag_ctx: &mut DiagCtx
+    diag_ctx: &mut DiagCtx,
 ) -> Result<TypedCrate> {
     let checked = TypeChecker::new()
         .check_crate_with_dependencies(krate.raw, dependencies)
@@ -68,7 +67,7 @@ pub fn check_crate(
 pub fn checked_crate(
     root: &Path,
     provider: &mut impl SourceProvider,
-    diag_ctx: &mut DiagCtx
+    diag_ctx: &mut DiagCtx,
 ) -> Result<TypedCrate> {
     let loaded = load_crate(root, provider, diag_ctx)?;
 

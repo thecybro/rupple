@@ -14,8 +14,8 @@ use rupple_frontend::CrateInterface;
 
 use crate::{
     Error, Result,
-    toolchain::Sysroot,
     library::{LibraryDependency, decode_c_linkage, decode_dependencies, decode_interface},
+    toolchain::Sysroot,
 };
 
 #[derive(Debug, Clone)]
@@ -50,12 +50,12 @@ impl DependencyResolver {
             .iter()
             .map(|archive| load_archive(archive))
             .collect::<Result<Vec<_>>>()?;
-        
+
         let requested = crate_names
             .iter()
             .map(String::as_str)
             .collect::<HashSet<_>>();
-        
+
         let mut resolved = Vec::new();
         let mut resolved_names = HashSet::new();
 

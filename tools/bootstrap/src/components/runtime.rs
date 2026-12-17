@@ -14,7 +14,7 @@ pub(super) fn compile_runtime(
     let mut sources = Vec::new();
     collect_c_sources(source_directory, &mut sources)?;
     sources.sort();
-    
+
     if sources.is_empty() {
         return Err(format!(
             "runtime source tree contains no C files: {}",

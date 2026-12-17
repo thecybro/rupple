@@ -10,7 +10,7 @@ use crate::parse::{RawCrate, RawExpr, RawExprKind, RawItemKind, RawStmt, RawStmt
 
 /// Return deterministic unique crate-name candidates used as the first segment
 /// of a qualified call path, such as `std::io::print`.
-/// 
+///
 /// Note that roots are present only in function calls or the import/use
 /// statements (which we dont support yet), so we check for those only
 /// as there are no roots in normal expressions (like there's no root in a + b)

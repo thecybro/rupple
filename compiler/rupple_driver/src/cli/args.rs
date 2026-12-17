@@ -126,7 +126,10 @@ impl Cli {
                     Error::Toolchain("expected a path after --sysroot".to_owned())
                 })?));
             } else if argument == OsString::from("--dependency") {
-                dependencies.push(PathBuf::from(required_os_string(&mut args, "--dependency")?));
+                dependencies.push(PathBuf::from(required_os_string(
+                    &mut args,
+                    "--dependency",
+                )?));
             } else if argument == OsString::from("-o") || argument == OsString::from("--output") {
                 if output.is_some() {
                     return Err(Error::Toolchain(
@@ -180,7 +183,7 @@ impl Cli {
             .next()
             .map(PathBuf::from)
             .ok_or_else(|| Error::Toolchain("missing library root source path".to_owned()))?;
-        
+
         let source = fs::canonicalize(source)?;
         let mut output = None;
         let mut crate_name = None;
@@ -208,7 +211,10 @@ impl Cli {
                 }
                 sysroot = Some(PathBuf::from(required_os_string(&mut args, "--sysroot")?));
             } else if argument == OsString::from("--dependency") {
-                dependencies.push(PathBuf::from(required_os_string(&mut args, "--dependency")?));
+                dependencies.push(PathBuf::from(required_os_string(
+                    &mut args,
+                    "--dependency",
+                )?));
             } else {
                 return Err(Error::Toolchain(format!(
                     "unexpected library argument {:?}",

@@ -98,7 +98,7 @@ impl CrateInterface {
     ) -> std::result::Result<Self, InterfaceError> {
         let functions = functions.into();
         let mut paths = HashSet::with_capacity(functions.len());
-        
+
         for function in functions.iter() {
             if function.path.is_empty() || function.path.iter().any(String::is_empty) {
                 return Err(InterfaceError::InvalidFunctionPath);

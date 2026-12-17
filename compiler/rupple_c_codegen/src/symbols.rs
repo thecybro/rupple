@@ -67,7 +67,7 @@ pub(crate) fn generate_library_symbols(
                 {
                     let mut segments = module_path_segments(krate, module.id)
                         .ok_or(CodegenError::InvalidModuleHierarchy)?;
-                    
+
                     segments.push(function.name.node.as_str());
                     let mut symbol = crate_prefix.clone();
                     for segment in segments {
@@ -126,7 +126,7 @@ fn add_dependency_symbols(
             .ok_or(CodegenError::MissingDependencyLinkage(
                 DependencyFunctionId::new(dependency_index, 0),
             ))?;
-        
+
         if backend.functions.len() != dependency.functions().len()
             || backend
                 .functions
@@ -158,18 +158,13 @@ fn is_c_identifier(name: &str) -> bool {
         && bytes.all(|byte| byte.is_ascii_alphanumeric() || byte == b'_')
 }
 
-/// A helper if you want to encode any segment but also want to keep 
+/// A helper if you want to encode any segment but also want to keep
 /// its name at front so you could tell whose encoded segment it is
 /// from a glance.
 /// Note that this just adds your crate name (or whatever segment you passed)
 /// at the front and adds encoded segment afterwards
 fn encode_segment_with_name(segment: &str) -> String {
-    String::from(
-        format!(
-            "{segment}_{}",
-            encode_segment(segment)
-        )
-    )
+    String::from(format!("{segment}_{}", encode_segment(segment)))
 }
 
 /// Encode one arbitrary UTF-8 segment as its byte length and lowercase hex bytes.

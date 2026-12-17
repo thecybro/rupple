@@ -13,7 +13,7 @@ fn check_library_sources(core_source: &Path, std_source: &Path) -> Result<(), St
     let std_source = absolute_path(std_source)?;
     let (compiler_version, target) = compiler_metadata(&workspace)?;
     let temporary_sysroot = temporary_directory("rupple-check-std")?;
-    
+
     let result = (|| {
         let include = temporary_sysroot.join("include");
         let library = temporary_sysroot.join("lib").join("rupple").join(&target);
@@ -21,12 +21,12 @@ fn check_library_sources(core_source: &Path, std_source: &Path) -> Result<(), St
             .join("share")
             .join("rupple")
             .join("crates");
-        
+
         fs::create_dir_all(&include).map_err(display_io)?;
         fs::create_dir_all(&library).map_err(display_io)?;
         fs::create_dir_all(&source_crates).map_err(display_io)?;
         copy_tree(&core_source, &source_crates.join("core"))?;
-        
+
         fs::write(
             library.join("rupple-toolchain.meta"),
             format!("format=rupple-toolchain-v1\ncompiler={compiler_version}\ntarget={target}\n"),
@@ -63,10 +63,10 @@ pub(crate) fn check_libraries(
 ) -> Result<(), String> {
     check_library_sources(core_source, std_source)?;
     let runtime_source = absolute_path(runtime_source)?;
-    
+
     let temporary = temporary_directory("rupple-check-runtime")?;
     let archive = temporary.join("librupple_runtime.a");
-    
+
     let result = runtime::compile_runtime(&runtime_source, &runtime_source, &archive);
     let cleanup = fs::remove_dir_all(&temporary).map_err(display_io);
     result?;
@@ -136,7 +136,7 @@ pub(crate) fn build_std_component(
 
     let metadata =
         format!("format=rupple-toolchain-v1\ncompiler={compiler_version}\ntarget={target}\n");
-    
+
     fs::write(stamp, metadata).map_err(display_io)?;
     Ok(())
 }

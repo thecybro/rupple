@@ -154,12 +154,8 @@ impl<'a> CEmitter<'a> {
         for (dependency_index, dependency) in krate.dependencies.iter().enumerate() {
             for (function_index, function) in dependency.functions().iter().enumerate() {
                 self.output.push_str("extern ");
-                self.output.push_str(
-                    &format!(
-                        "{} ", 
-                        self.c_type(function.return_type())?
-                    )
-                );
+                self.output
+                    .push_str(&format!("{} ", self.c_type(function.return_type())?));
                 let symbol = self
                     .function_name(FunctionTarget::Dependency(
                         rupple_frontend::DependencyFunctionId::new(
@@ -168,10 +164,8 @@ impl<'a> CEmitter<'a> {
                         ),
                     ))?
                     .to_owned();
-                self.output.push_str(
-                    &format!("{symbol} (")
-                );
-                
+                self.output.push_str(&format!("{symbol} ("));
+
                 if function.parameters().is_empty() {
                     self.output.push_str("void");
                 } else {
@@ -182,11 +176,8 @@ impl<'a> CEmitter<'a> {
                         if index > 0 {
                             self.output.push_str(", ");
                         }
-                        self.output.push_str(&format!(
-                            "{} rpl_arg_{}",
-                            self.c_type(*ty)?,
-                            index
-                        ));
+                        self.output
+                            .push_str(&format!("{} rpl_arg_{}", self.c_type(*ty)?, index));
                     }
                 }
                 self.output.push_str(");\n");
@@ -226,7 +217,7 @@ impl<'a> CEmitter<'a> {
             .to_owned();
 
         // If the user had used extern C, that means they are going to
-        // supply C function(s) externally, so we mark C in our generated 
+        // supply C function(s) externally, so we mark C in our generated
         // C as well, to indicate
         if matches!(
             function.implementation,
@@ -235,8 +226,7 @@ impl<'a> CEmitter<'a> {
             self.output.push_str("extern ");
         }
 
-        self.output.push_str(
-            &format!("{return_type} {name} ("));
+        self.output.push_str(&format!("{return_type} {name} ("));
 
         self.emit_parameters(&function.parameters)?;
         self.output.push_str(");\n");
