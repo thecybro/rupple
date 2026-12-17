@@ -9,18 +9,22 @@ use crate::{
         Cli,
         Compilation,
         output::{
-            default_output_path, uses_sysroot_dependency, write_artifact
+            default_output_path, write_artifact
         }
     }, 
-    dependency, 
     library::{
         BuiltLibrary, write_library_artifacts
     },  toolchain::{self, Sysroot},
 };
 
 /// Run the Cli driver and take action based on user input
+/// 
+/// Validation is already handled by compilation handler, so we
+/// dont remove those here
 pub(crate) fn run_cli() -> Result<()> {
-    let action = match Cli::new()? {
+    let action = Cli::new()?;
+    
+    match action {
         Cli::BuildLibrary { 
             source, 
             output, 
@@ -43,9 +47,9 @@ pub(crate) fn run_cli() -> Result<()> {
 
         Cli::None => {
             return Ok(());
-        }
-        
-        action => action,
+        }        
+
+        _ => {}
     };
 
     let parts = action.parts();
@@ -64,24 +68,12 @@ pub(crate) fn run_cli() -> Result<()> {
     }
 
     let sysroot = Sysroot::resolve(
-        parts.sysroot
-            .map(Path::to_path_buf)
+        parts.sysroot.map(Path::to_path_buf)
     )?;
-
-    sysroot.validate_primitive_header()?;
 
     let explicit_archives = parts.dependencies;
     
-    let compilation = Compilation::new(source, sysroot.clone(), explicit_archives)?;
-
-    if uses_sysroot_dependency(
-        &compilation.dependencies,
-        &sysroot
-    ) ||
-        compilation.uses_toolchain_sources() 
-    {
-        sysroot.validate_toolchain_metadata()?;
-    }
+    let compilation = Compilation::new(source, &sysroot, explicit_archives)?;
 
     let linkage = compilation
         .dependencies
@@ -98,11 +90,7 @@ pub(crate) fn run_cli() -> Result<()> {
         return write_artifact(&output, &c_source);
     }
 
-    let archives = dependency::collect_archives(
-        &compilation.dependencies,
-        explicit_archives,
-        &sysroot
-    );
+    let archives = compilation.collect_archives(&sysroot);
 
     if parts.run {
         toolchain::run_program(&output, &c_source, &archives, &sysroot)
@@ -125,8 +113,6 @@ fn build_library_from_cli(
 ) -> Result<BuiltLibrary> {
     let sysroot = Sysroot::resolve(req_sysroot)?;
 
-    sysroot.validate_primitive_header()?;
-
     let identity = CrateIdentity::new(crate_name, crate_id)
         .map_err(|err|{
             Error::Toolchain(format!(
@@ -134,21 +120,9 @@ fn build_library_from_cli(
             ))
         })?;
 
-    let compilation = Compilation::new(
-        source,
-        sysroot.clone(),
-        dependency_archives
-    )?;
+    let compilation = Compilation::new(source,&sysroot,dependency_archives)?;
 
     let dependencies = &compilation.dependencies;
-
-    if uses_sysroot_dependency(
-        dependencies, 
-        &sysroot
-    ) || compilation.uses_toolchain_sources() 
-    {
-        sysroot.validate_toolchain_metadata()?;
-    }
 
     write_library_artifacts(
         &compilation.krate,

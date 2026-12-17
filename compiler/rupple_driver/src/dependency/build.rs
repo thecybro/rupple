@@ -25,7 +25,7 @@ use crate::{
 /// Temporary archives exist only for the duration of one compiler invocation. A
 /// source crate is compiled through the same frontend and library codegen path as
 /// any separately built crate, with its manifest-provided stable identity.
-#[derive(Debug, Clone)]
+#[derive(Debug)]
 pub(crate) struct DependencyBuild {
     pub(crate) archives: DependencyResolver,
     sources: SourceCrateResolver,
@@ -240,7 +240,7 @@ fn dependency_identity_mismatch(expected: &CrateIdentity, found: &LibraryDepende
     ))
 }
 
-#[derive(Debug, Clone)]
+#[derive(Debug)]
 struct TemporaryArtifacts {
     path: PathBuf,
 }
