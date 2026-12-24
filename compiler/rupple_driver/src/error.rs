@@ -5,7 +5,7 @@ use rupple_interpreter::EvalError;
 #[derive(Debug, PartialEq)]
 pub enum Error {
     Frontend(FrontendError),
-    Interpreter(EvalError),
+    Interpreter(Box<EvalError>),
     Io(String),
     Codegen(CodegenError),
     Toolchain(String),
@@ -19,7 +19,7 @@ impl From<FrontendError> for Error {
 
 impl From<EvalError> for Error {
     fn from(error: EvalError) -> Self {
-        Self::Interpreter(error)
+        Self::Interpreter(Box::new(error))
     }
 }
 

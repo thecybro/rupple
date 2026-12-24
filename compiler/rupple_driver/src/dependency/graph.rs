@@ -1,39 +1,31 @@
-
 use std::collections::{HashMap, VecDeque};
 
 use rupple_frontend::CrateIdentity;
 
 use crate::{Error, Result, library::LibraryDependency};
 
+#[derive(Debug)]
 pub(crate) struct ResolvedDependencyGraph {
     // owns the resolved dependencies
     nodes: Vec<LibraryDependency>,
-    // edges[i] contains indices of dependencies required by node i
-    // For example, if we have dependencies A, B and C
-    // so our indices are 0 = A, 1 = B, 2 = C
-    // and if both A and B depend on C, our
-    // edges would be:
-    // 0: [2], // A
-    // 1: [2], // B
-    // 2: [] // C
-    // 
-    // Here, 0 and 1 have index 2 in their vector because they both depend
-    // on C, whose index is 2 in nodes
-    edges: Vec<Vec<usize>>,
+    root_dependencies: Box<[usize]>,
     // contains the node indices in the order they should be linked
-    link_order: Vec<usize>,
+    link_order: Box<[usize]>,
 }
 
 impl ResolvedDependencyGraph {
     /// Creates a new graph of dependencies from the given dependencies
-    pub(crate) fn new(dependencies: Vec<LibraryDependency>) -> Result<Self> {
+    pub(crate) fn new(
+        dependencies: Vec<LibraryDependency>,
+        direct_dependencies: &[CrateIdentity],
+    ) -> Result<Self> {
         let count = dependencies.len();
         let mut lookup: HashMap<CrateIdentity, usize> = HashMap::new();
 
         // This stores the index of each dependency as they were given in the lookup table
         // WARNING: This currently uses clone, which is not ideal as dependencies can grow
         // exponentially, which we will fix when this works
-        // 
+        //
         // For example;
         // 0: A
         // 1: B
@@ -44,25 +36,25 @@ impl ResolvedDependencyGraph {
             }
         }
 
-        // This creates a vector containing vectors of indexes
-        // Meaning, it stores the indexes of its dependency 
-        // 
-        // For example:
-        // edges: vec![
-        //      vec![2], // A depends on C
-        //      vec![2], // B also depends on C
-        //      vec![], // C doesn't depend on anything
-        // ]
-
+        // edges[i] contains indices of dependencies required by node i
+        // For example, if we have dependencies A, B and C
+        // so our indices are 0 = A, 1 = B, 2 = C
+        // and if both A and B depend on C, our
+        // edges would be:
+        // 0: [2], // A
+        // 1: [2], // B
+        // 2: [] // C
+        //
+        // Here, 0 and 1 have index 2 in their vector because they both depend
+        // on C, whose index is 2 in nodes
         let mut edges: Vec<Vec<usize>> = vec![Vec::new(); count];
         let mut dependents: Vec<Vec<usize>> = vec![Vec::new(); count];
 
         for (index, dependency) in dependencies.iter().enumerate() {
             for req_dep in dependency.required_crates.iter() {
-                let dep = lookup.get(req_dep)
-                    .ok_or_else(|| {
-                        Error::Toolchain("error occured while resolving dependncy".to_string())
-                    })?;
+                let dep = lookup.get(req_dep).ok_or_else(|| {
+                    Error::Toolchain("error occured while resolving dependncy".to_string())
+                })?;
 
                 edges[index].push(*dep);
                 dependents[*dep].push(index);
@@ -70,19 +62,30 @@ impl ResolvedDependencyGraph {
         }
 
         let link_order = Self::calculate_dependency_order(&edges, &dependents)
-            .ok_or_else(|| {
-                Error::Toolchain("dependency cycle detected!".to_string())
-            })?;
-        
+            .ok_or_else(|| Error::Toolchain("dependency cycle detected!".to_string()))?
+            .into_boxed_slice();
+
+        let root_dependencies: Box<[usize]> = direct_dependencies
+            .iter()
+            .map(|identity| {
+                lookup.get(identity).copied().ok_or_else(|| {
+                    Error::Toolchain("error while calculating root dependencies".to_string())
+                })
+            })
+            .collect::<Result<Box<[_]>>>()?;
+
         Ok(Self {
             nodes: dependencies,
-            edges,
-            link_order
+            root_dependencies,
+            link_order,
         })
     }
 
     /// Calculates the order that the dependencies should be linked
-    fn calculate_dependency_order(edges: &[Vec<usize>], dependents: &[Vec<usize>]) -> Option<Vec<usize>> {
+    fn calculate_dependency_order(
+        edges: &[Vec<usize>],
+        dependents: &[Vec<usize>],
+    ) -> Option<Vec<usize>> {
         // The vec containing the number of dependents any dependency has.
         let mut pending: Vec<usize> = dependents.iter().map(Vec::len).collect();
 
@@ -111,6 +114,12 @@ impl ResolvedDependencyGraph {
                 // The number of pending dependencies
                 // of the dependency goes down by 1
                 pending[dependency] -= 1;
+
+                // It has no more dependents left, so we can
+                // mark it ready
+                if pending[dependency] == 0 {
+                    ready.push_back(dependency);
+                }
             }
         }
 
@@ -120,12 +129,18 @@ impl ResolvedDependencyGraph {
         // which is indicated by None returned from here
         (order.len() == edges.len()).then_some(order)
     }
-    
-    pub(crate) fn dependencies(&self) -> &[LibraryDependency] {
-        &self.nodes
+
+    pub(crate) fn dependencies(&self) -> impl Iterator<Item = &LibraryDependency> {
+        self.nodes.iter()
     }
 
-    pub(crate) fn link_order(&self) -> &[usize] {
-        &self.link_order
+    pub(crate) fn direct_dependencies(&self) -> impl Iterator<Item = &LibraryDependency> {
+        self.root_dependencies
+            .iter()
+            .map(|&index| &self.nodes[index])
+    }
+
+    pub(crate) fn dependencies_in_link_order(&self) -> impl Iterator<Item = &LibraryDependency> {
+        self.link_order.iter().map(|&index| &self.nodes[index])
     }
 }

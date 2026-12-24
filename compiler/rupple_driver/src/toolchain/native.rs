@@ -12,7 +12,7 @@ use std::{
     process::{Command, Stdio},
 };
 
-use crate::{Error, Result, toolchain::Sysroot};
+use crate::{Error, Result, dependency::TemporaryArtifacts, toolchain::Sysroot};
 
 /// Compile generated application C and link the supplied native archives in order.
 pub(crate) fn link_program(
@@ -33,7 +33,8 @@ pub(crate) fn link_program(
         .args(archives)
         .arg("-o")
         .arg(output)
-        .stdin(Stdio::piped());
+        .stdin(Stdio::piped())
+        .stderr(Stdio::piped());
 
     let mut child = command
         .spawn()
@@ -85,7 +86,13 @@ pub(crate) fn build_library_archive(
     archive: &Path,
     include_directory: &Path,
 ) -> Result<()> {
-    let object = archive.with_extension("o");
+    let scratch = TemporaryArtifacts::new()?;
+    let name = archive.with_extension("o");
+    let object = scratch.path.join(
+        name.file_name()
+            .ok_or_else(|| Error::Toolchain("archive path has no filename".into()))?,
+    );
+
     let mut compiler = Command::new(c_compiler());
     compiler
         .arg("-O2")
@@ -97,7 +104,8 @@ pub(crate) fn build_library_archive(
         .arg(include_directory)
         .arg("-o")
         .arg(&object)
-        .stdin(Stdio::piped());
+        .stdin(Stdio::piped())
+        .stderr(Stdio::piped());
 
     let mut child = compiler
         .spawn()
@@ -119,7 +127,6 @@ pub(crate) fn build_library_archive(
     let mut archiver = Command::new(env::var_os("AR").unwrap_or_else(|| "ar".into()));
     archiver.arg("crs").arg(archive).arg(&object);
     run_tool(archiver, "archiver")?;
-    std::fs::remove_file(object)?;
     Ok(())
 }
 

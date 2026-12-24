@@ -14,6 +14,8 @@ use crate::{
     source::FileSystemSource,
 };
 
+use super::ResolvedDependencyGraph;
+
 /// Resolves prebuilt dependencies first, then builds installed source crates on demand.
 ///
 /// Temporary archives exist only for the duration of one compiler invocation. A
@@ -50,7 +52,7 @@ impl DependencyBuild {
         !self.built_sources.is_empty()
     }
 
-    pub(crate) fn resolve(&mut self, crate_names: &[String]) -> Result<Vec<LibraryDependency>> {
+    pub(crate) fn resolve(&mut self, crate_names: &[String]) -> Result<ResolvedDependencyGraph> {
         let mut resolved = self.archives.resolve(crate_names)?;
         for crate_name in crate_names {
             if resolved
@@ -87,7 +89,21 @@ impl DependencyBuild {
             }
             next += 1;
         }
-        Ok(resolved)
+
+        let direct_dependencies = crate_names
+            .iter()
+            .filter_map(|name| {
+                resolved
+                    .iter()
+                    .find(|dep| dep.identity().name() == name)
+                    .map(|dep| dep.identity().clone())
+            })
+            .collect::<Vec<_>>();
+
+        Ok(ResolvedDependencyGraph::new(
+            resolved,
+            &direct_dependencies,
+        )?)
     }
 
     fn resolve_exact(&mut self, identity: &CrateIdentity) -> Result<Vec<LibraryDependency>> {
@@ -145,7 +161,7 @@ impl DependencyBuild {
             ))
         })?;
 
-        let (typed_crate, dependencies) = self.compile_source(&source_crate.root)?;
+        let (typed_crate, dependency_graph) = self.compile_source(&source_crate.root)?;
 
         let artifact_directory = match &mut self.temporary_artifacts {
             Some(temporary_artifacts) => temporary_artifacts.path.clone(),
@@ -161,7 +177,8 @@ impl DependencyBuild {
         let built = write_library_artifacts(
             &typed_crate,
             &source_crate.identity,
-            &dependencies,
+            dependency_graph.dependencies(),
+            dependency_graph.direct_dependencies(),
             &archive,
             &self.include_directory,
         )?;
@@ -174,16 +191,14 @@ impl DependencyBuild {
         };
 
         let mut closure = vec![source_dependency];
-        for dependency in dependencies {
-            push_dependency(&mut closure, dependency)?;
-        }
+        closure.extend(dependency_graph.dependencies().cloned());
         Ok(closure)
     }
 
     pub(crate) fn compile_source(
         &mut self,
         root_path: &Path,
-    ) -> Result<(TypedCrate, Vec<LibraryDependency>)> {
+    ) -> Result<(TypedCrate, ResolvedDependencyGraph)> {
         let mut provider = FileSystemSource;
         let mut diagnostics = DiagCtx::new();
 
@@ -195,10 +210,10 @@ impl DependencyBuild {
 
         let crate_names = rupple_frontend::referenced_crate_roots(&loaded_crate);
         let resolved_dependencies = self.resolve(&crate_names)?;
-        let crate_interfaces = dependency::interfaces(&resolved_dependencies);
+        let crate_interfaces = dependency::interfaces(resolved_dependencies.dependencies());
 
         let typed_crate =
-            rupple_frontend::check_crate(loaded_crate, &crate_interfaces, &mut diagnostics)
+            rupple_frontend::check_crate(&loaded_crate, &crate_interfaces, &mut diagnostics)
                 .map_err(|err| {
                     report_diagnostics(&diagnostics);
                     Error::Frontend(err)
@@ -237,12 +252,12 @@ fn dependency_identity_mismatch(expected: &CrateIdentity, found: &LibraryDepende
 }
 
 #[derive(Debug)]
-struct TemporaryArtifacts {
-    path: PathBuf,
+pub(crate) struct TemporaryArtifacts {
+    pub(crate) path: PathBuf,
 }
 
 impl TemporaryArtifacts {
-    fn new() -> Result<Self> {
+    pub(crate) fn new() -> Result<Self> {
         let timestamp = SystemTime::now()
             .duration_since(UNIX_EPOCH)
             .map_err(|error| {

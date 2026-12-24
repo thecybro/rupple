@@ -17,7 +17,10 @@ use crate::cli::run_cli;
 
 pub fn run() {
     if let Err(error) = run_cli() {
-        eprintln!("rupple: {error:?}");
+        match error {
+            Error::Toolchain(m) | Error::Io(m) => eprintln!("rupple: {m}"),
+            other => eprintln!("rupple: {other:?}"),
+        }
         std::process::exit(1);
     }
 }

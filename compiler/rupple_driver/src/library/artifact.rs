@@ -28,15 +28,21 @@ pub(crate) struct BuiltLibrary {
     pub(crate) required_crates: Box<[CrateIdentity]>,
 }
 
-pub(crate) fn write_library_artifacts(
+impl LibraryDependency {
+    pub fn identity(&self) -> &CrateIdentity {
+        &self.interface.identity()
+    }
+}
+
+pub(crate) fn write_library_artifacts<'a>(
     typed_crate: &TypedCrate,
     identity: &CrateIdentity,
-    dependencies: &[LibraryDependency],
+    dependencies: impl Iterator<Item = &'a LibraryDependency>,
+    direct_dependencies: impl Iterator<Item = &'a LibraryDependency>,
     output_archive: &Path,
     abi_include_directory: &Path,
 ) -> Result<BuiltLibrary> {
     let linkage = dependencies
-        .iter()
         .map(|dependency| dependency.c_linkage.clone())
         .collect::<Vec<_>>();
     let generated = CCodegen::generate_library_with_dependencies(typed_crate, identity, &linkage)?;
@@ -65,13 +71,10 @@ pub(crate) fn write_library_artifacts(
     )?;
     std::fs::write(&c_header, generated.header)?;
 
-    let mut required_crates = Vec::new();
-    for dependency in dependencies {
-        let identity = dependency.interface.identity().clone();
-        if !required_crates.contains(&identity) {
-            required_crates.push(identity);
-        }
-    }
+    let required_crates = direct_dependencies
+        .map(|dep| dep.identity().clone())
+        .collect::<Vec<_>>();
+
     std::fs::write(
         &dependency_metadata,
         metadata::encode_dependencies(&required_crates).map_err(|error| {
@@ -100,6 +103,7 @@ pub(crate) fn build_library(
     diagnostics: &mut DiagCtx,
     identity: &CrateIdentity,
     dependencies: &[LibraryDependency],
+    direct_dependencies: &[LibraryDependency],
     output_archive: &Path,
     abi_include_directory: &Path,
 ) -> Result<BuiltLibrary> {
@@ -109,12 +113,13 @@ pub(crate) fn build_library(
         .collect::<Vec<_>>();
 
     let loaded = rupple_frontend::load_crate(root_path, provider, diagnostics)?;
-    let typed_crate = rupple_frontend::check_crate(loaded, &interfaces, diagnostics)?;
+    let typed_crate = rupple_frontend::check_crate(&loaded, &interfaces, diagnostics)?;
 
     write_library_artifacts(
         &typed_crate,
         identity,
-        dependencies,
+        dependencies.iter(),
+        direct_dependencies.iter(),
         output_archive,
         abi_include_directory,
     )

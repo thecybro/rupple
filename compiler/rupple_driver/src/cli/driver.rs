@@ -7,7 +7,7 @@ use crate::{
     Error, Result,
     cli::{
         Cli, Compilation,
-        output::{default_output_path, write_artifact},
+        output::{checked_output_path, default_output_path, write_artifact},
     },
     library::{BuiltLibrary, write_library_artifacts},
     toolchain::{self, Sysroot},
@@ -59,11 +59,9 @@ pub(crate) fn run_cli() -> Result<()> {
         .map(Path::to_path_buf)
         .unwrap_or_else(|| default_output_path(source, parts.emit_c));
 
-    if output == source {
-        return Err(Error::Toolchain(
-            "output path must not override the input source file".to_string(),
-        ));
-    }
+    // Checks if the output path we are going to use is valid or not
+    // and returns the absolute path if is valid
+    let output = checked_output_path(source, &output)?;
 
     let sysroot = Sysroot::resolve(parts.sysroot.map(Path::to_path_buf))?;
 
@@ -72,8 +70,8 @@ pub(crate) fn run_cli() -> Result<()> {
     let compilation = Compilation::new(source, &sysroot, explicit_archives)?;
 
     let linkage = compilation
-        .dependencies
-        .iter()
+        .dependency_graph
+        .dependencies()
         .map(|dep| dep.c_linkage.clone())
         .collect::<Vec<_>>();
 
@@ -111,12 +109,11 @@ fn build_library_from_cli(
 
     let compilation = Compilation::new(source, &sysroot, dependency_archives)?;
 
-    let dependencies = &compilation.dependencies;
-
     write_library_artifacts(
         &compilation.krate,
         &identity,
-        dependencies,
+        compilation.dependency_graph.dependencies(),
+        compilation.dependency_graph.direct_dependencies(),
         output,
         &sysroot.include_directory(),
     )

@@ -5,7 +5,7 @@ use std::{
 
 use rupple_frontend::DiagCtx;
 
-use crate::{Result, library::LibraryDependency, toolchain::Sysroot};
+use crate::{Error, Result, library::LibraryDependency, toolchain::Sysroot};
 
 /// Write anything to a path;
 /// This is mainly used to write one generated C translation unit at the caller-selected path.
@@ -34,15 +34,28 @@ pub(crate) fn default_output_path(source: &Path, emit_c: bool) -> PathBuf {
     }
 }
 
-pub(crate) fn uses_sysroot_dependency(
-    dependencies: &[LibraryDependency],
+pub(crate) fn checked_output_path(source: &Path, output: &Path) -> Result<PathBuf> {
+    let output = std::path::absolute(output)?;
+    let is_source = output.canonicalize().is_ok_and(|p| p == source);
+
+    if is_source {
+        return Err(Error::Toolchain(format!(
+            "can't name the output file (`{}`) after the source file",
+            output.display()
+        )));
+    }
+
+    Ok(output)
+}
+
+pub(crate) fn uses_sysroot_dependency<'a>(
+    mut dependencies: impl Iterator<Item = &'a LibraryDependency>,
     sysroot: &Sysroot,
 ) -> bool {
     let Ok(sysroot_library_directory) = sysroot.target_library_directory().canonicalize() else {
         return false;
     };
     dependencies
-        .iter()
         .any(|dependency| dependency.archive.parent() == Some(sysroot_library_directory.as_path()))
 }
 

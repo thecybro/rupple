@@ -171,6 +171,7 @@ fn separately_built_library_archive_and_metadata_are_consumable_by_an_applicatio
         &mut library_diagnostics,
         &identity,
         &[],
+        &[],
         &library_archive,
         &abi_include,
     )
@@ -255,13 +256,15 @@ fn std_is_checked_and_emitted_as_an_ordinary_library_dependency() {
 
     let std_crate_names = referenced_crate_roots(&loaded_std);
 
-    let dependencies = dependency_build
+    let dependency_graph = dependency_build
         .resolve(&std_crate_names)
         .expect("std dependencies should resolve");
 
-    let dependency_interfaces = crate::dependency::interfaces(&dependencies);
+    let dependency_interfaces = crate::dependency::interfaces(dependency_graph.dependencies());
 
-    let std_crate = check_crate(loaded_std, &dependency_interfaces, &mut std_diagnostics)
+    let dependencies = dependency_graph.dependencies().collect::<Vec<_>>();
+
+    let std_crate = check_crate(&loaded_std, &dependency_interfaces, &mut std_diagnostics)
         .expect("std source should type-check against its core dependency");
 
     assert_eq!(dependencies.len(), 1);

@@ -122,22 +122,18 @@ impl DependencyResolver {
     }
 }
 
-pub(crate) fn collect_archives(
-    dependencies: &[LibraryDependency],
+pub(crate) fn collect_archives<'a>(
+    dependencies: impl Iterator<Item = &'a LibraryDependency>,
     explicit_archives: &[PathBuf],
     sysroot: &Sysroot,
 ) -> Vec<PathBuf> {
     let mut archives = dependencies
-        .iter()
         .map(|dep| dep.archive.clone())
         .collect::<Vec<_>>();
 
-    if dependencies.is_empty() {
-        return archives;
-    }
-
     for archive in explicit_archives {
-        if !archives.contains(archive) {
+        let archive = archive.canonicalize().unwrap_or_else(|_| archive.clone());
+        if !archives.contains(&archive) {
             archives.push(archive.clone());
         }
     }
@@ -192,21 +188,19 @@ pub(crate) fn load_archive(archive: &Path) -> Result<LibraryDependency> {
         )));
     }
     let dependency_metadata_path = archive.with_extension("rdeps");
-    let required_crates = match std::fs::read(&dependency_metadata_path) {
-        Ok(bytes) => decode_dependencies(&bytes).map_err(|error| {
-            Error::Toolchain(format!(
-                "invalid dependency requirements {}: {error:?}",
-                dependency_metadata_path.display()
-            ))
-        })?,
-        Err(error) if error.kind() == std::io::ErrorKind::NotFound => Vec::new(),
-        Err(error) => {
-            return Err(Error::Toolchain(format!(
-                "cannot read dependency requirements {}: {error}",
-                dependency_metadata_path.display()
-            )));
-        }
-    };
+    let bytes = std::fs::read(&dependency_metadata_path).map_err(|err| {
+        Error::Toolchain(format!(
+            "cannot read {}: {err}",
+            dependency_metadata_path.display()
+        ))
+    })?;
+
+    let required_crates = decode_dependencies(&bytes).map_err(|err| {
+        Error::Toolchain(format!(
+            "invalid {}: {err:?}",
+            dependency_metadata_path.display()
+        ))
+    })?;
 
     Ok(LibraryDependency {
         interface,
@@ -234,9 +228,10 @@ fn conventional_archive_path(directory: &Path, crate_name: &str) -> Option<PathB
 }
 
 /// Interfaces for the dependencies selected by this resolver.
-pub(crate) fn interfaces(dependencies: &[LibraryDependency]) -> Vec<CrateInterface> {
+pub(crate) fn interfaces<'a>(
+    dependencies: impl Iterator<Item = &'a LibraryDependency>,
+) -> Vec<CrateInterface> {
     dependencies
-        .iter()
         .map(|dependency| dependency.interface.clone())
         .collect()
 }
@@ -244,7 +239,7 @@ pub(crate) fn interfaces(dependencies: &[LibraryDependency]) -> Vec<CrateInterfa
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::library::{encode_c_linkage, encode_interface};
+    use crate::library::{encode_c_linkage, encode_dependencies, encode_interface};
     use rupple_c_codegen::CLinkageMetadata;
     use rupple_frontend::CrateIdentity;
 
@@ -276,6 +271,12 @@ mod tests {
         std::fs::write(
             archive.with_extension("clink"),
             encode_c_linkage(&linkage).unwrap(),
+        )
+        .unwrap();
+
+        std::fs::write(
+            archive.with_extension("rdeps"),
+            encode_dependencies(&[]).unwrap(),
         )
         .unwrap();
 
