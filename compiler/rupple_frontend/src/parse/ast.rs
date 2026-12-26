@@ -8,7 +8,7 @@ use crate::language::{ArithmeticOp, AssignOp, ComparisonOp, Type, UnaryFixity, U
 use crate::language::BooleanVal;
 use crate::source::Spanned;
 
-/// One parsed Source file with its SourceId
+/// One parsed Source file with its `SourceId`
 /// and the parsed items inside it
 #[derive(Debug, Clone, PartialEq)]
 pub struct ParsedModule {

@@ -56,12 +56,14 @@ impl Diagnostic {
     }
 
     /// Adds the code to the diagnostic
+    #[must_use]
     pub fn with_code(mut self, code: impl Into<String>) -> Self {
         self.code = Some(code.into());
         self
     }
 
     /// Adds a label as primary to the diagnostic
+    #[must_use]
     pub fn primary_label(mut self, span: Span, message: impl Into<String>) -> Self {
         self.labels.push(Label {
             span,
@@ -72,6 +74,7 @@ impl Diagnostic {
     }
 
     /// Adds a label as secondary to the diagnostic
+    #[must_use]
     pub fn secondary_label(mut self, span: Span, message: impl Into<String>) -> Self {
         self.labels.push(Label {
             span,
@@ -82,12 +85,14 @@ impl Diagnostic {
     }
 
     /// Adds note to the diagnostic
+    #[must_use]
     pub fn note(mut self, message: impl Into<String>) -> Self {
         self.notes.push(message.into());
         self
     }
 
     /// Adds help message to the diagnostic
+    #[must_use]
     pub fn help(mut self, message: impl Into<String>) -> Self {
         self.helps.push(message.into());
         self
@@ -145,8 +150,7 @@ impl Diagnostic {
                 file.text()
                     .get(label.span.start..line_end)
                     .map(str::chars)
-                    .map(Iterator::count)
-                    .unwrap_or(1)
+                    .map_or(1, Iterator::count)
                     .max(1)
             } else {
                 line_text
@@ -181,11 +185,13 @@ impl Diagnostic {
 }
 
 /// Helper method to get diagnostic if you are sure u will have the span
+#[must_use]
 pub fn diagnostic_at(message: String, span: Span, label: &str) -> Diagnostic {
     diagnostic_optional_span(message, Some(span), label)
 }
 
 /// Helper method to get diagnostic if you are not sure whether or not u will have the span
+#[must_use]
 pub fn diagnostic_optional_span(message: String, span: Option<Span>, label: &str) -> Diagnostic {
     let mut diagnostic = Diagnostic::error(message);
     if let Some(span) = span {

@@ -18,10 +18,10 @@ pub(crate) fn referenced_crate_roots_internal(krate: &RawCrate) -> Vec<String> {
     // Collect the roots (like std in std::io::print etc) here
     let mut roots = BTreeSet::new();
 
-    for module in krate.modules.iter() {
-        for item in module.items.iter() {
+    for module in &krate.modules {
+        for item in &module.items {
             if let RawItemKind::Function { body, .. } = &item.node {
-                for statement in body.iter() {
+                for statement in body {
                     collect_statement_roots(statement, &mut roots);
                 }
             }
@@ -31,7 +31,7 @@ pub(crate) fn referenced_crate_roots_internal(krate: &RawCrate) -> Vec<String> {
     roots.into_iter().collect()
 }
 
-/// Collect the roots of statements (like core in core::cmp::max)
+/// Collect the roots of statements (like `core` in `core::cmp::max`)
 /// If we have statements which have just expression, check their expressions
 /// to get the roots; if we have conditional statements like if/while,
 /// we have to check for roots of paths/crates in their conditions
@@ -46,7 +46,7 @@ fn collect_statement_roots(statement: &RawStmt, roots: &mut BTreeSet<String>) {
             // first conditional expressions
             collect_expression_roots(condition, roots);
             // now bodies
-            for statement in body.iter() {
+            for statement in body {
                 collect_statement_roots(statement, roots);
             }
         }
@@ -60,7 +60,7 @@ fn collect_expression_roots(expression: &RawExpr, roots: &mut BTreeSet<String>) 
             if path.len() > 1 {
                 roots.insert(path[0].node.clone());
             }
-            for argument in arguments.iter() {
+            for argument in arguments {
                 collect_expression_roots(argument, roots);
             }
         }

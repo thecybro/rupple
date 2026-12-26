@@ -16,6 +16,10 @@ pub struct CrateIdentity {
 
 impl CrateIdentity {
     /// Create an identity. Both components must be non-empty and deterministic.
+    ///
+    /// # Errors
+    ///
+    /// Returns `Err` if the interface is malformed or contains invalid entries
     pub fn new(
         name: impl Into<String>,
         disambiguator: impl Into<String>,
@@ -32,11 +36,13 @@ impl CrateIdentity {
     }
 
     /// Source-level name used to qualify paths such as `math::add`.
+    #[must_use]
     pub fn name(&self) -> &str {
         &self.name
     }
 
     /// Distinguishes dependency instances with the same source-level name.
+    #[must_use]
     pub fn disambiguator(&self) -> &str {
         &self.disambiguator
     }
@@ -68,16 +74,19 @@ impl InterfaceFunction {
     }
 
     /// Module path followed by the function name.
+    #[must_use]
     pub fn path(&self) -> &[String] {
         &self.path
     }
 
     /// Parameter types in declaration order.
+    #[must_use]
     pub fn parameters(&self) -> &[Type] {
         &self.parameters
     }
 
     /// Function result type.
+    #[must_use]
     pub fn return_type(&self) -> Type {
         self.return_type
     }
@@ -92,6 +101,10 @@ pub struct CrateInterface {
 
 impl CrateInterface {
     /// Build a checked interface with unique, non-empty function paths.
+    ///
+    /// # Errors
+    ///
+    /// Returns `Err` if the interface is malformed or contains invalid entries
     pub fn new(
         identity: CrateIdentity,
         functions: impl Into<Box<[InterfaceFunction]>>,
@@ -99,7 +112,7 @@ impl CrateInterface {
         let functions = functions.into();
         let mut paths = HashSet::with_capacity(functions.len());
 
-        for function in functions.iter() {
+        for function in &functions {
             if function.path.is_empty() || function.path.iter().any(String::is_empty) {
                 return Err(InterfaceError::InvalidFunctionPath);
             }
@@ -118,16 +131,19 @@ impl CrateInterface {
     }
 
     /// Identity used to qualify this dependency in source code.
+    #[must_use]
     pub fn identity(&self) -> &CrateIdentity {
         &self.identity
     }
 
     /// Exported functions in deterministic artifact order.
+    #[must_use]
     pub fn functions(&self) -> &[InterfaceFunction] {
         &self.functions
     }
 
     /// Find an exported function by its logical module/function path.
+    #[must_use]
     pub fn function(&self, path: &[String]) -> Option<(usize, &InterfaceFunction)> {
         self.functions
             .iter()

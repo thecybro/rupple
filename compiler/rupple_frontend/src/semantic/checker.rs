@@ -63,7 +63,7 @@ impl TypeChecker {
 
     pub(crate) fn check_crate_with_dependencies(
         &mut self,
-        raw_crate: RawCrate,
+        raw_crate: &RawCrate,
         dependencies: &[CrateInterface],
     ) -> Result<TypedCrate> {
         // A checker may be reused. No bindings or signatures from a prior crate
@@ -76,7 +76,7 @@ impl TypeChecker {
         self.dependencies = dependencies.to_vec().into_boxed_slice();
         self.next_binding_index = 0;
 
-        self.collect_function_signatures(&raw_crate)?;
+        self.collect_function_signatures(raw_crate)?;
         // println!("After calling fun?ction signatures: {self:#?}");
 
         let modules = raw_crate
@@ -93,7 +93,7 @@ impl TypeChecker {
     }
 
     fn collect_function_signatures(&mut self, raw_crate: &RawCrate) -> Result<()> {
-        for module in raw_crate.modules.iter() {
+        for module in &raw_crate.modules {
             self.modules.insert(
                 module.id,
                 ModuleInfo {
@@ -106,7 +106,7 @@ impl TypeChecker {
             // FunctionId's index is the position among functions only. A
             // ModuleDecl occupies an item slot in the raw AST, not a function slot.
             let mut function_index = 0;
-            for item in module.items.iter() {
+            for item in &module.items {
                 if matches!(
                     item.node,
                     RawItemKind::Function { .. } | RawItemKind::ExternalCFunction { .. }
@@ -168,7 +168,7 @@ impl TypeChecker {
     fn check_module(&mut self, module: &RawModule) -> Result<TypedModule> {
         let mut functions = Vec::new();
 
-        for item in module.items.iter() {
+        for item in &module.items {
             match &item.node {
                 RawItemKind::Function {
                     name,

@@ -9,35 +9,39 @@ pub struct DiagCtx {
 }
 
 impl DiagCtx {
+    #[must_use]
     pub fn new() -> Self {
         Self::default()
     }
 
-    /// Just a thin wrapper over the add_file() method implemented on [`SourceMap`]
+    /// Just a thin wrapper over the `add_file()` method implemented on [`SourceMap`]
     /// which holds the information about all the files present in the program
     ///
-    /// But this updates the instance of [`SourceMap`] inside DiagCtx
+    /// But this updates the instance of [`SourceMap`] inside `DiagCtx`
     pub fn add_source(&mut self, name: impl Into<String>, text: impl Into<String>) -> SourceId {
         self.sources.add_file(name, text)
     }
 
     /// Returns the diagnostic sources you have added till now
+    #[must_use]
     pub fn source_map(&self) -> &SourceMap {
         &self.sources
     }
 
     /// Adds a new diagnostic to the context
     pub fn emit(&mut self, diagnostic: Diagnostic) {
-        self.diagnostics.push(diagnostic)
+        self.diagnostics.push(diagnostic);
     }
 
     /// Returns all the diagnostics you have
+    #[must_use]
     pub fn diagnostics(&self) -> &[Diagnostic] {
         &self.diagnostics
     }
 
     /// Returns `true` if there are any errors happened/
     /// emited till now.
+    #[must_use]
     pub fn has_errors(&self) -> bool {
         self.diagnostics
             .iter()

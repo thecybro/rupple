@@ -13,6 +13,7 @@ pub struct Lexer<'a> {
 
 impl<'a> Lexer<'a> {
     /// Create a new instance of the lexer
+    #[must_use]
     pub fn new(source: &'a str, source_id: SourceId) -> Self {
         Self {
             source,
@@ -84,7 +85,7 @@ impl<'a> Lexer<'a> {
         self.position += character.len_utf8();
     }
 
-    /// Take the TokenKind we have detected and our current position
+    /// Take the `TokenKind` we have detected and our current position
     /// and give me the whole token struct
     fn token(&self, kind: TokenKind, start: usize) -> Token<'a> {
         Token {
@@ -184,13 +185,12 @@ impl<'a> Lexer<'a> {
             match character {
                 '0'..='9' => self.advance(),
                 '.' => {
-                    if !has_dot {
-                        has_dot = true;
-                        self.advance();
-                    } else {
+                    if has_dot {
                         // Stop consuming if we got second dot; it might be a range like for i in 1..2
                         break;
                     }
+                    has_dot = true;
+                    self.advance();
                 }
                 _ => break,
             }
@@ -407,8 +407,12 @@ impl<'a> Lexer<'a> {
 
 /// The methods that lets the callers avoid the manual and boring works
 impl<'a> Lexer<'a> {
-    /// Automatically get the LexedOutput instead of having to manually
+    /// Automatically get the `LexedOutput` instead of having to manually
     /// loop and store the value in a variable etc
+    ///
+    /// # Errors
+    ///
+    /// Returns `Err` if the tokens couldn't be created properly
     pub fn lex(&mut self) -> LexResult<LexedOutput<'a>> {
         let mut tokens = Vec::new();
 

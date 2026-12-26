@@ -31,30 +31,36 @@ pub struct LoadedCrate {
     raw: RawCrate,
 }
 
+#[must_use]
 pub fn referenced_crate_roots(krate: &LoadedCrate) -> Vec<String> {
     referenced_crate_roots_internal(&krate.raw)
 }
 
+/// # Errors
+///
+/// Returns `Err` if modules could not be loaded for some reason
 pub fn load_crate(
     root_path: &Path,
     provider: &mut impl SourceProvider,
     diag_ctx: &mut DiagCtx,
 ) -> Result<LoadedCrate> {
-    let raw = crate_loader(provider, root_path, diag_ctx).map_err(|err| {
+    let raw = crate_loader(provider, root_path, diag_ctx).inspect_err(|err| {
         diag_ctx.emit(err.to_diagnostic());
-        err
     })?;
 
     Ok(LoadedCrate { raw })
 }
 
+/// # Errors
+///
+/// Returns `Err` if the crate has invalid type usage aka fails type checker
 pub fn check_crate(
-    krate: LoadedCrate,
+    krate: &LoadedCrate,
     dependencies: &[CrateInterface],
     diag_ctx: &mut DiagCtx,
 ) -> Result<TypedCrate> {
     let checked = TypeChecker::new()
-        .check_crate_with_dependencies(krate.raw, dependencies)
+        .check_crate_with_dependencies(&krate.raw, dependencies)
         .map_err(FrontendError::from);
 
     if let Err(err) = &checked {
@@ -64,6 +70,10 @@ pub fn check_crate(
     checked
 }
 
+/// # Errors
+///
+/// Returns `Err` if any of the layers i.e. `lexing`, `parsing` or `type checking`
+/// failed
 pub fn checked_crate(
     root: &Path,
     provider: &mut impl SourceProvider,
@@ -71,9 +81,13 @@ pub fn checked_crate(
 ) -> Result<TypedCrate> {
     let loaded = load_crate(root, provider, diag_ctx)?;
 
-    check_crate(loaded, &[], diag_ctx)
+    check_crate(&loaded, &[], diag_ctx)
 }
 
+/// # Errors
+///
+/// Returns `Err` if any of the layers i.e. `lexing`, `parsing` or `type checking`
+/// failed
 pub fn checked_crate_with_dependencies(
     root_path: &Path,
     provider: &mut impl SourceProvider,
@@ -82,5 +96,5 @@ pub fn checked_crate_with_dependencies(
 ) -> Result<TypedCrate> {
     let loaded = load_crate(root_path, provider, diag_ctx)?;
 
-    check_crate(loaded, dependencies, diag_ctx)
+    check_crate(&loaded, dependencies, diag_ctx)
 }

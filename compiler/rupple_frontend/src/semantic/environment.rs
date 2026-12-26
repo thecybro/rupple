@@ -34,7 +34,7 @@ impl TypeEnvironment {
     }
 
     pub(super) fn enter_scope(&mut self) {
-        self.scopes.push(HashMap::new())
+        self.scopes.push(HashMap::new());
     }
 
     pub(super) fn exit_scope(&mut self) {

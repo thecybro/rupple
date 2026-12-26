@@ -43,11 +43,12 @@ pub struct SourceMap {
 }
 
 impl SourceFile {
-    /// Creates a new instance of the SourceFile struct
+    /// Creates a new instance of the `SourceFile` struct
     ///
     /// Since this handles the line counts and stores the filename too;
     /// You can later use this struct instance to get the line/column of
     /// the sourcefile text you had passed when creating the instance
+    #[must_use]
     pub fn new(name: impl Into<String>, text: impl Into<String>) -> Self {
         let text = text.into();
         let mut line_starts = vec![0];
@@ -66,17 +67,19 @@ impl SourceFile {
         }
     }
 
+    #[must_use]
     pub fn name(&self) -> &str {
         &self.name
     }
 
+    #[must_use]
     pub fn text(&self) -> &str {
         &self.text
     }
 
     /// This returns the `SourceLocation` struct instance which has information like
-    /// the line of the byte offset from the text you had passed to new() method of
-    /// SourceFile earlier
+    /// the line of the byte offset from the text you had passed to `new()` method of
+    /// `SourceFile` earlier
     ///
     /// Note that the '\n' also has its byte offset
     /// ## Example
@@ -86,10 +89,11 @@ impl SourceFile {
     /// "
     ///
     /// Here, byte offset of '1' is 4 and '\n' is 5, so this would return
-    /// (SourceFile { line: 1, column: 5 }) for '1'  
-    /// And (SourceFile { line: 1, column: 6 }) for '\n'  
+    /// (`SourceFile` { line: 1, column: 5 }) for '1'\
+    /// And (`SourceFile` { line: 1, column: 6 }) for '\n'  
     ///
     /// The reason it's 1 based is to make easier for humans to reason about the position
+    #[must_use]
     pub fn location(&self, byte_offset: usize) -> Option<SourceLocation> {
         // If the offset is out of the length of the text we have; we can't return
         // its location
@@ -129,12 +133,14 @@ impl SourceMap {
     }
 
     /// Returns the info about the file (see [`SourceFile`]) from its id
+    #[must_use]
     pub fn file(&self, id: SourceId) -> Option<&SourceFile> {
         self.files.get(id.0)
     }
 
     /// Returns the exact location (see [`SourceLocation`]) of the start of
     /// the span
+    #[must_use]
     pub fn location(&self, span: Span) -> Option<SourceLocation> {
         self.file(span.source)?.location(span.start)
     }

@@ -10,7 +10,7 @@
 //! it expects the math source file to be either:
 //!
 //! 1. /project/math.rpl
-//! or  
+//!    or  
 //! 2. /project/math/mod.rpl
 //!
 //! In 2; /project/math/mod.rpl can mod the files inside math
@@ -68,6 +68,11 @@ pub trait SourceProvider {
     ///
     /// `requested_path` is the path selected by Rupple's module convention.
     /// On success, return the text and a stable canonical path for that file.
+    ///
+    /// # Errors
+    ///
+    /// Will return error if it detects a cycle, or module was not found or was
+    /// ambigious
     fn load(&mut self, requested_path: &Path)
     -> std::result::Result<LoadedSource, SourceLoadError>;
 }
@@ -118,7 +123,7 @@ pub(crate) fn crate_loader<P: SourceProvider>(
 
     // We now have the source contet of the root file and its path as well.
     // Now we will actually load it as a module
-    let root = state.load_loaded_module(root_source, root_directory, None, None, None, None)?;
+    let root = state.load_loaded_module(&root_source, &root_directory, None, None, None, None)?;
 
     // load_loaded_module() gave us the id of the root module because we had passed the
     // root modules path and source to it; which is now stored in root
@@ -173,8 +178,8 @@ impl<P: SourceProvider> LoaderState<'_, P> {
     /// rather than from the selected source file's parent.
     fn load_loaded_module(
         &mut self,
-        loaded: LoadedSource,
-        module_directory: PathBuf,
+        loaded: &LoadedSource,
+        module_directory: &Path,
         parent: Option<ModuleId>,
         name: Option<RawName>,
         visibility: Option<Visibility>,
@@ -224,7 +229,7 @@ impl<P: SourceProvider> LoaderState<'_, P> {
         // note that we parse only one module/file at a time so the recursion stops
         // when all the items inside that module/file are finished and we move
         // on to the other modules connected via declarations
-        for item in parsed.items.iter() {
+        for item in &parsed.items {
             if let RawItemKind::ModuleDecl {
                 name: child_name,
                 visibility,
@@ -233,7 +238,7 @@ impl<P: SourceProvider> LoaderState<'_, P> {
                 // Even though we get module id from it,
                 // we dont use it
                 self.load_declared_module(
-                    &module_directory,
+                    module_directory,
                     child_name.clone(),
                     Some(id),
                     *visibility,
@@ -342,8 +347,8 @@ impl<P: SourceProvider> LoaderState<'_, P> {
         // We have resolved the path and loaded the text, so call it again to get
         // the resolved module
         self.load_loaded_module(
-            loaded,
-            module_directory,
+            &loaded,
+            &module_directory,
             parent,
             Some(name),
             Some(visibility),

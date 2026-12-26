@@ -27,6 +27,7 @@ impl ModuleId {
     }
 
     /// Return the module's position in the crate's module table.
+    #[must_use]
     pub fn index(self) -> usize {
         self.0
     }

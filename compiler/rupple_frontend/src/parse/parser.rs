@@ -24,6 +24,7 @@ impl<'a> Parser<'a> {
     /// tokens to later parse those tokens
     ///
     /// Initialize the parser
+    #[must_use]
     pub fn new(output: LexedOutput<'a>, source_id: SourceId) -> Self {
         Self {
             tokens: output.tokens,
@@ -52,7 +53,7 @@ impl<'a> Parser<'a> {
                 break;
             }
 
-            items.push(self.parse_item()?)
+            items.push(self.parse_item()?);
         }
 
         // If somehow we didn't reach the end (which is unlikely cuz
@@ -76,7 +77,7 @@ impl<'a> Parser<'a> {
 }
 
 /// Private parsing methods for statements
-impl<'a> Parser<'a> {
+impl Parser<'_> {
     /// Look at the tokens we have just gotten and see if we have any keywords
     /// in it, if we found any, call the respective parser to parse that keyword's
     /// section.
@@ -279,13 +280,13 @@ impl<'a> Parser<'a> {
 
         let mut mutable = false;
         if self.take_if(TokenKind::Keyword(Keyword::Mut)) {
-            mutable = true
+            mutable = true;
         }
         let identifier = *self.expect_identifier()?;
 
         let mut annotation = None;
         if self.take_if(TokenKind::Colon) {
-            annotation = Some(self.expect_type()?)
+            annotation = Some(self.expect_type()?);
         }
 
         self.expect(TokenKind::Equals)?;
@@ -356,20 +357,16 @@ impl<'a> Parser<'a> {
         let keyword_start = self.expect_keyword(Keyword::Return)?.span.start;
 
         let sem_end: usize;
-        let value = match self.parse_expression() {
-            Ok(val) => {
-                sem_end = self.expect_semicolon()?.span.end;
+        let value = if let Ok(val) = self.parse_expression() {
+            sem_end = self.expect_semicolon()?.span.end;
+            val
+        } else {
+            sem_end = self.expect_semicolon()?.span.end;
 
-                val
-            }
-            _ => {
-                sem_end = self.expect_semicolon()?.span.end;
-
-                spanned(
-                    RawExprKind::Unit,
-                    span(self.source_id, sem_end - 1, sem_end),
-                )
-            }
+            spanned(
+                RawExprKind::Unit,
+                span(self.source_id, sem_end - 1, sem_end),
+            )
         };
 
         Ok(spanned(
@@ -409,7 +406,7 @@ impl<'a> Parser<'a> {
 }
 
 /// Private parsing methods for expressions
-impl<'a> Parser<'a> {
+impl Parser<'_> {
     /// Start the parsing by calling the operation parser with least precedence;
     /// here, we called conditional cuz binary operations need to be done before
     /// conditional operations
@@ -466,18 +463,18 @@ impl<'a> Parser<'a> {
     }
 
     ///
-    /// Since multiplication/division has higher precedence, we call parse_multiplication()
+    /// Since multiplication/division has higher precedence, we call `parse_multiplication()`
     /// to check if we have any multiplication/division operation, if there is any, it will
     /// set the return value in left expression
     ///
     /// If we haven't reached the end of file yet; meaning we still get the current token,
     /// we will look for plus/minus operator and then consume it (it's just the increase in
     /// our current positino actually).
-    /// And then we will call the parse_multiplication() to do the operation again and set it
+    /// And then we will call the `parse_multiplication()` to do the operation again and set it
     /// in the right operation by putting plus/minus operator in between.
     ///
     /// The reason we dont have to check if there are still tokens left after consuming the operator
-    /// is that; the parse_multiplication() already does that internally
+    /// is that; the `parse_multiplication()` already does that internally
     ///
     fn parse_addition(&mut self) -> ParseResult<RawExpr> {
         let mut left = self.parse_multiplication()?;
@@ -670,7 +667,7 @@ impl<'a> Parser<'a> {
 
                 self.advance()?; // '('
                 let arguments = self
-                    .parse_comma_separated(|parser| parser.parse_expression())?
+                    .parse_comma_separated(Parser::parse_expression)?
                     .into_boxed_slice();
 
                 Ok(spanned(
@@ -678,7 +675,7 @@ impl<'a> Parser<'a> {
                         path: path.into_boxed_slice(),
                         arguments,
                     },
-                    span(self.source_id, token_span.start, self.previous()?.span.end),
+                    span(self.source_id, token_span.start, self.previous().span.end),
                 ))
             }
             /*
@@ -726,7 +723,7 @@ impl<'a> Parser<'a> {
 }
 
 /// Major complimentary helpers method that do much of the work
-impl<'a> Parser<'a> {
+impl Parser<'_> {
     fn parse_comma_separated<T, F>(
         &mut self,
         // The method to call to parse the item
@@ -798,7 +795,7 @@ impl<'a> Parser<'a> {
                     condition: self.parse_expression()?,
                     body: self.parse_block()?,
                 },
-                span: span(self.source_id, consumed_start, self.previous()?.span.end),
+                span: span(self.source_id, consumed_start, self.previous().span.end),
             }),
 
             Keyword::While => Ok(RawStmt {
@@ -806,7 +803,7 @@ impl<'a> Parser<'a> {
                     condition: self.parse_expression()?,
                     body: self.parse_block()?,
                 },
-                span: span(self.source_id, consumed_start, self.previous()?.span.end),
+                span: span(self.source_id, consumed_start, self.previous().span.end),
             }),
 
             _ => Err(parse_diagnostic(
@@ -865,9 +862,9 @@ impl<'a> Parser<'a> {
     /// Confirmed if there is no token even in the
     /// previous position; then something has gone
     /// wrong; so panicing for now
-    fn previous(&self) -> ParseResult<&Token<'a>> {
+    fn previous(&self) -> &Token<'a> {
         match self.prev_opt() {
-            Some(tk) => Ok(tk),
+            Some(tk) => tk,
             _ => panic!("reached end of file too early"),
         }
     }
@@ -897,7 +894,7 @@ impl<'a> Parser<'a> {
         if self.is_at_end() {
             return Err(parse_diagnostic(
                 ParseError::Eof("reached end of file!".to_string()),
-                self.previous()?.span,
+                self.previous().span,
             ));
         }
 
@@ -906,7 +903,7 @@ impl<'a> Parser<'a> {
         // which we just consumed, because we had just done +1
         self.tokens.get(self.position - 1).ok_or(parse_diagnostic(
             ParseError::Eof("reached end of file!".to_string()),
-            self.previous()?.span,
+            self.previous().span,
         ))
     }
 }
@@ -918,11 +915,11 @@ impl<'a> Parser<'a> {
     /// and throw an error if we didn't get it
     fn expect(&mut self, expected: TokenKind) -> ParseResult<&Token<'a>> {
         if self.take_if(expected) {
-            self.previous()
+            Ok(self.previous())
         } else if self.is_at_end() {
             Err(parse_diagnostic(
                 ParseError::TokenExpected(format!("Expected {expected:#?}")),
-                self.previous()?.span,
+                self.previous().span,
             ))
         } else {
             let actual = self.current()?;
@@ -935,7 +932,7 @@ impl<'a> Parser<'a> {
         }
     }
 
-    /// If the current kind is an identifier (confirmed if expect() passed)
+    /// If the current kind is an identifier (confirmed if `expect()` passed)
     /// we return the current token; being sure it's an identifier
     fn expect_identifier(&mut self) -> ParseResult<&Token<'a>> {
         self.expect(TokenKind::Identifier)
@@ -992,7 +989,7 @@ impl<'a> Parser<'a> {
     /// Keyword data type means int, float etc
     fn current_type(&self) -> Option<Type> {
         match self.current_kind()? {
-            TokenKind::Keyword(Keyword::Type(_type)) => Some(_type),
+            TokenKind::Keyword(Keyword::Type(ty)) => Some(ty),
             _ => None,
         }
     }

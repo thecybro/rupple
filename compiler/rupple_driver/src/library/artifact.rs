@@ -119,7 +119,7 @@ pub(crate) fn build_library(
         &typed_crate,
         identity,
         dependencies.iter(),
-        direct_dependencies.iter(),
+        dependencies.iter().filter(|d| direct_dependencies.contains(d)),
         output_archive,
         abi_include_directory,
     )

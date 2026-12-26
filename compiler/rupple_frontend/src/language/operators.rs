@@ -8,6 +8,7 @@ pub enum AssignOp {
 }
 
 impl AssignOp {
+    #[must_use]
     pub fn validates(self, left: Type, right: Type) -> bool {
         match self {
             AssignOp::AddAssign | AssignOp::SubtractAssign => {
@@ -28,7 +29,7 @@ impl AssignOp {
             // and we dont care whether left is int, bool or whatever
             AssignOp::Assign if left == right => true,
 
-            _ => false,
+            AssignOp::Assign => false,
         }
     }
 }
@@ -46,6 +47,7 @@ pub enum ComparisonOp {
 }
 
 impl ComparisonOp {
+    #[must_use]
     pub fn return_type(self, left: Type, right: Type) -> Option<Type> {
         match self {
             ComparisonOp::IsEqualTo | ComparisonOp::IsNotEqualTo
@@ -81,6 +83,7 @@ pub enum ArithmeticOp {
 }
 
 impl ArithmeticOp {
+    #[must_use]
     pub fn result_type(self, left: Type, right: Type) -> Option<Type> {
         match self {
             ArithmeticOp::Add
@@ -119,6 +122,7 @@ pub enum UnaryFixity {
 }
 
 impl UnaryOp {
+    #[must_use]
     pub fn return_type(self, operand: Type, fixity: UnaryFixity) -> Option<Type> {
         match fixity {
             UnaryFixity::Postfix => self.ret_ty_postfix(operand),
@@ -136,9 +140,7 @@ impl UnaryOp {
 
     fn ret_ty_prefix(self, operand: Type) -> Option<Type> {
         match self {
-            UnaryOp::Plus if operand == Type::Int => Some(Type::Int),
-
-            UnaryOp::Minus if operand == Type::Int => Some(Type::Int),
+            UnaryOp::Plus | UnaryOp::Minus if operand == Type::Int => Some(Type::Int),
 
             UnaryOp::Not if operand == Type::Bool => Some(Type::Bool),
 

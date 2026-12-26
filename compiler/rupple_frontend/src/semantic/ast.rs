@@ -23,16 +23,19 @@ pub struct TypedCrate {
 
 impl TypedCrate {
     /// Find a module by its stable ID.
+    #[must_use]
     pub fn module(&self, id: ModuleId) -> Option<&TypedModule> {
         self.modules.get(id.index())
     }
 
     /// Find a function by its module-local ID.
+    #[must_use]
     pub fn function(&self, id: FunctionId) -> Option<&TypedFunction> {
         self.module(id.module())?.functions.get(id.index())
     }
 
     /// Resolve a dependency function ID against the retained interface table.
+    #[must_use]
     pub fn dependency_function(&self, id: DependencyFunctionId) -> Option<&InterfaceFunction> {
         self.dependencies
             .get(id.dependency_index())?
@@ -70,10 +73,12 @@ impl FunctionId {
         Self { module, index }
     }
 
+    #[must_use]
     pub fn module(self) -> ModuleId {
         self.module
     }
 
+    #[must_use]
     pub fn index(self) -> usize {
         self.index
     }
@@ -116,10 +121,12 @@ impl BindingId {
         Self { function, index }
     }
 
+    #[must_use]
     pub fn function(self) -> FunctionId {
         self.function
     }
 
+    #[must_use]
     pub fn index(self) -> usize {
         self.index
     }
@@ -141,6 +148,7 @@ pub struct DependencyFunctionId {
 
 impl DependencyFunctionId {
     /// Construct a reference to an exported function in a dependency interface.
+    #[must_use]
     pub fn new(dependency_index: usize, function_index: usize) -> Self {
         Self {
             dependency_index,
@@ -148,10 +156,12 @@ impl DependencyFunctionId {
         }
     }
 
+    #[must_use]
     pub fn dependency_index(self) -> usize {
         self.dependency_index
     }
 
+    #[must_use]
     pub fn function_index(self) -> usize {
         self.function_index
     }

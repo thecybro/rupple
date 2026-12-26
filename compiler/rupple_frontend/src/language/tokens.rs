@@ -13,7 +13,7 @@ pub enum TokenKind {
     /// 1.0, 2.0, 3.5 etc
     FloatLiteral,
 
-    /// "a_string", "smt"
+    /// "`a_string`", "smt"
     StringLiteral,
 
     /// true, false
